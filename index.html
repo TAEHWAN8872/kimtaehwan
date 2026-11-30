@@ -8624,12 +8624,19 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     '치즈육포',
   ];
 
+  // [2026-12-01] 신메뉴 탭 — 여기 적은 상품만 LIVE 상품별 매출에 노출된다
+  // ('신메뉴' 카테고리는 원래 집계 제외라서, 지정한 상품만 예외로 보여줌)
+  const LIVE_PR_NEW_ORDER = [
+    '멜팅스노우볼',
+  ];
+
   // 상품명 → 지정 카테고리 조회용 맵 (O(1) 조회, 0순위 분류에 사용)
   const LIVE_PR_EXPLICIT_CATEGORY_MAP = new Map();
   LIVE_PR_WALNUT_ORDER.forEach(n => LIVE_PR_EXPLICIT_CATEGORY_MAP.set(n, '호두과자'));
   LIVE_PR_GIFT_ORDER.forEach(n => LIVE_PR_EXPLICIT_CATEGORY_MAP.set(n, '선물세트'));
   LIVE_PR_THANKS_ORDER.forEach(n => LIVE_PR_EXPLICIT_CATEGORY_MAP.set(n, '답례품'));
   LIVE_PR_SIDE_ORDER.forEach(n => LIVE_PR_EXPLICIT_CATEGORY_MAP.set(n, '사이드'));
+  LIVE_PR_NEW_ORDER.forEach(n => LIVE_PR_EXPLICIT_CATEGORY_MAP.set(n, '신메뉴'));
 
   // 목록 정렬용 순서 배열 (지정 카테고리 순서대로 이어붙임 — 목록/전체 탭에서 이 순서로 노출)
   const LIVE_PR_EXPLICIT_ORDER = [
@@ -8637,6 +8644,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     ...LIVE_PR_GIFT_ORDER,
     ...LIVE_PR_THANKS_ORDER,
     ...LIVE_PR_SIDE_ORDER,
+    ...LIVE_PR_NEW_ORDER,
   ];
 
   function classifyLiveProduct_(name){
@@ -8666,6 +8674,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
   
 const LIVE_PR_EXCLUDED_CATEGORIES = ['커피', '음료', '신메뉴', '포장류'];
 function isLivePrExcluded_(name){
+  if(LIVE_PR_EXPLICIT_CATEGORY_MAP.has(name)) return false; // 직접 지정한 상품(예: 멜팅스노우볼)은 항상 노출
   return LIVE_PR_EXCLUDED_CATEGORIES.includes(classifyLiveProduct_(name));
 }
   async function ensureLivePrProductList_(){
