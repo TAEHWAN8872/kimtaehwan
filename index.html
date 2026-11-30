@@ -840,6 +840,18 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .dp-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:0.5px solid #1e3347;}
 .dp-foot button{color:#7eb8e8;font-size:12px;padding:4px 8px;}
 .dp-foot button:hover{background:#1a3a5c;}
+
+/* 신메뉴(멜팅스노우볼) 판매량 칩 — LIVE 서브탭 줄 오른쪽 */
+.melt-chip{margin-left:auto;align-self:center;flex:0 0 auto;white-space:nowrap;cursor:pointer;font-size:12.5px;font-weight:700;padding:7px 14px;border-radius:8px;border:1px solid #f0abfc;color:#f5d0fe;background:rgba(217,70,239,0.12);}
+.melt-chip:hover{background:rgba(217,70,239,0.22);}
+.melt-chip b{color:#fff;font-size:13.5px;}
+.melt-chip .melt-dim{color:#c4a3cf;font-weight:600;font-size:11.5px;}
+.melt-pop{position:fixed;z-index:9999;min-width:280px;background:#0d1b2a;border:1px solid #f0abfc;border-radius:10px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:12.5px;color:#d7e6f5;}
+.melt-pop table{width:100%;border-collapse:collapse;margin-top:6px;}
+.melt-pop th{font-size:11px;color:#8fb8dd;font-weight:700;text-align:right;padding:4px 6px;border-bottom:1px solid #1e3347;}
+.melt-pop th:nth-child(-n+2),.melt-pop td:nth-child(-n+2){text-align:left;}
+.melt-pop td{padding:5px 6px;text-align:right;border-bottom:1px solid #13263a;}
+.melt-pop .rk{color:#f0abfc;font-weight:800;width:22px;}
 </style>
 </head>
 <body>
@@ -946,7 +958,9 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       <div class="live-subtab" id="liveSubTab-product" onclick="window.switchLiveSubTab('product')">🏷️ 상품별 매출</div>
       <div class="live-subtab" id="liveSubTab-hour" onclick="window.switchLiveSubTab('hour')">⏰ 시간대별 매출</div>
       <div class="live-subtab" id="liveSubTab-summary" onclick="window.switchLiveSubTab('summary')">🧮 매출정리</div>
+      <div id="meltingChip" class="melt-chip" onclick="window.toggleMeltingPop_(event)" title="클릭하면 판매 매장 1~5위를 볼 수 있어요">🆕 멜팅스노우볼 <span class="melt-dim">불러오는 중…</span></div>
     </div>
+    <div id="meltingPop" class="melt-pop" style="display:none;"></div>
     <!-- 운영기간(개월수) 표시/필터: 6개 서브탭 공통 적용 -->
     <div class="live-toolbar" id="liveTenureBar" style="margin-top:8px;">
       <label>운영기간</label>
@@ -19858,6 +19872,85 @@ document.addEventListener('keydown', function(ev){
     setTimeout(function(){ btn.click(); }, ev.isComposing ? 30 : 0);
   }
 });
+</script>
+
+<script>
+// ── 🆕 신메뉴 멜팅스노우볼 판매량 칩 (LIVE 매출 서브탭 줄 오른쪽) ──
+// 출시일(2026-12-01)부터 누적 + 오늘 판매량, 클릭하면 판매 매장 1~5위.
+(function(){
+  const MELT_NAME = '멜팅스노우볼';
+  const MELT_START = '20261201';
+  let meltTop = [];
+  const fmt = n => Number(n||0).toLocaleString('ko-KR');
+  const todayYmd = () => { const d = new Date(Date.now() + 9*3600*1000); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  const shortName = n => String(n||'').replace(/^복호두\s*/,'');
+
+  const MELT_URL = 'https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/new-menu.json';
+  async function refreshMelting(){
+    const chip = document.getElementById('meltingChip');
+    if(!chip) return;
+    try{
+      const res = await fetch(`${MELT_URL}?_=${Date.now()}`);
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const m = (data.menus || []).find(x => x.name === MELT_NAME) || { stores:{} };
+      const today = todayYmd();
+      let tq=0, ta=0, cq=0, ca=0;
+      const per = [];
+      Object.values(m.stores || {}).forEach(st => {
+        const o = { name: shortName(st.name), q:0, a:0, tq:0 };
+        Object.entries(st.days || {}).forEach(([d, v]) => {
+          if(d < MELT_START) return;
+          const q = Number(v[0])||0, a = Number(v[1])||0;
+          o.q += q; o.a += a;
+          if(d === today){ o.tq += q; tq += q; ta += a; }
+        });
+        cq += o.q; ca += o.a;
+        per.push(o);
+      });
+      meltTop = per.sort((x,y) => y.q - x.q || y.a - x.a).slice(0,5);
+      const days = MELT_START === today ? '' : ` · 누적 <b>${fmt(cq)}</b>개`;
+      chip.innerHTML = `🆕 멜팅스노우볼 · 오늘 <b>${fmt(tq)}</b>개 <span class="melt-dim">(${fmt(ta)}원)</span>${days} <span class="melt-dim">▾</span>`;
+      chip.dataset.cum = `${fmt(cq)}개 · ${fmt(ca)}원`;
+      const pop = document.getElementById('meltingPop');
+      if(pop && pop.style.display !== 'none') renderPop();
+    }catch(e){
+      chip.innerHTML = '🆕 멜팅스노우볼 <span class="melt-dim">불러오기 실패</span>';
+    }
+  }
+
+  function renderPop(){
+    const pop = document.getElementById('meltingPop');
+    const chip = document.getElementById('meltingChip');
+    const rows = meltTop.length ? meltTop.map((o,i) => `<tr><td class="rk">${i+1}</td><td>${o.name}</td><td>${fmt(o.tq)}</td><td><b>${fmt(o.q)}</b></td><td>${fmt(o.a)}</td></tr>`).join('')
+      : '<tr><td colspan="5" style="text-align:center;color:#6b8fa8;padding:10px;">아직 판매 기록이 없어요</td></tr>';
+    pop.innerHTML = `<div style="font-weight:800;color:#f5d0fe;">🆕 멜팅스노우볼 판매 매장 TOP 5</div>
+      <div style="font-size:11px;color:#8fb8dd;margin-top:2px;">출시(12/1)부터 누적 ${chip.dataset.cum || ''} · 매시 15분 갱신</div>
+      <table><thead><tr><th>#</th><th>매장</th><th>오늘</th><th>누적</th><th>누적 금액</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  window.toggleMeltingPop_ = function(ev){
+    if(ev) ev.stopPropagation();
+    const pop = document.getElementById('meltingPop');
+    const chip = document.getElementById('meltingChip');
+    if(!pop || !chip) return;
+    if(pop.style.display !== 'none'){ pop.style.display = 'none'; return; }
+    renderPop();
+    pop.style.display = 'block';
+    const r = chip.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+  };
+  document.addEventListener('click', e => {
+    const pop = document.getElementById('meltingPop');
+    if(pop && pop.style.display !== 'none' && !pop.contains(e.target)) pop.style.display = 'none';
+  });
+  window.addEventListener('scroll', () => { const pop = document.getElementById('meltingPop'); if(pop) pop.style.display = 'none'; }, { passive:true });
+
+  const start = () => { refreshMelting(); setInterval(refreshMelting, 10*60*1000); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 </script>
 </body>
 </html>

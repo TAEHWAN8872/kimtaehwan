@@ -179,6 +179,10 @@ jobs:
       - name: 시간대별 매출 갱신 실행 (스케줄 or 수동-daily, API 호출 없이 위 daily-update.js 결과 재사용)
         if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
         run: node scripts/hour-update.js
+      - name: 신메뉴 판매량 요약 파일 갱신 (API 호출 없음 — product-daily.json 재사용, 현황판 LIVE 칩용)
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
+        continue-on-error: true
+        run: node scripts/new-menu-summary.js
       - name: 메뉴 월별 파일 갱신 (스케줄 or 수동-daily/menu-build, 위 product-daily.json 결과 재사용 — API 호출 없음)
         if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily' || github.event.inputs.mode == 'menu-build'
         continue-on-error: true   # 메뉴 집계가 실패해도 매출/상품 데이터 커밋은 막지 않는다
@@ -304,7 +308,7 @@ jobs:
           # (JSON 데이터를 rebase로 합치면 충돌이 나서 멈추는 문제가 있었음 — 실행은 한 번에 하나씩만
           #  돌고 매번 최신 main에서 시작하므로, 이번 결과로 덮어쓰는 게 맞다)
           collect_files() {
-            for f in data/live-daily.json data/product-daily.json data/receipt-today.json data/catchup-state.json data/product-category.json data/menu-*.json data/hour/*.json; do
+            for f in data/live-daily.json data/product-daily.json data/receipt-today.json data/catchup-state.json data/new-menu.json data/product-category.json data/menu-*.json data/hour/*.json; do
               [ -f "$f" ] && echo "$f"
             done
           }
