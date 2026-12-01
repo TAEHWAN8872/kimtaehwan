@@ -869,6 +869,13 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .melt-tr.sel td{background:rgba(217,70,239,0.14);}
 .melt-bar{height:8px;background:#13263a;border-radius:4px;overflow:hidden;}
 .melt-bar i{display:block;height:100%;background:linear-gradient(90deg,#c026d3,#f0abfc);}
+.melt-chart{display:flex;align-items:flex-end;gap:2px;height:56px;margin-top:6px;padding:4px;background:#0a1628;border:1px solid #13263a;border-radius:6px;}
+.melt-col{flex:1 1 0;max-width:22px;height:100%;display:flex;align-items:flex-end;cursor:pointer;border-radius:2px;}
+.melt-col:hover{background:#13263a;}
+.melt-col i{display:block;width:100%;background:#a21caf;border-radius:2px 2px 0 0;}
+.melt-col.sel i{background:#f0abfc;}
+.melt-col.sel{outline:1px solid #f0abfc;outline-offset:1px;}
+.melt-axis{display:flex;justify-content:space-between;font-size:10px;color:#5f7d95;margin-top:3px;}
 </style>
 </head>
 <body>
@@ -19961,11 +19968,14 @@ document.addEventListener('keydown', function(ev){
       const list = st.stores.map(o => ({ name:o.name, q:(o.days[d]||[0,0])[0], a:(o.days[d]||[0,0])[1] }))
         .filter(o => o.q > 0).sort((x,y) => y.q - x.q || y.a - x.a).slice(0,5);
       const prevOk = d > MELT_START, nextOk = d < today;
-      // 날짜별 추이 (최근 14일, 최신이 위)
-      const days = []; for(let y = today; y >= MELT_START && days.length < 14; y = addDay(y,-1)) days.push(y);
+      // 날짜별 추이 — 세로 막대 미니차트 (높이 고정, 날짜가 늘어도 길어지지 않음).
+      // 최근 31일까지만, 왼쪽=과거 / 오른쪽=최근. 막대를 누르면 그 날로 이동.
+      const days = []; for(let y = today; y >= MELT_START && days.length < 31; y = addDay(y,-1)) days.unshift(y);
       const maxQ = Math.max(1, ...days.map(y => (totals[y]||[0])[0]));
-      const trend = days.map(y => { const v = totals[y] || [0,0]; const w = Math.round(v[0]/maxQ*100);
-        return `<tr class="melt-tr${y===d?' sel':''}" onclick="event.stopPropagation();window.__meltSetDay('${y}')"><td style="text-align:left">${ymdLabel(y)}</td><td style="width:45%"><div class="melt-bar"><i style="width:${w}%"></i></div></td><td>${fmt(v[0])}개</td><td>${fmt(v[1])}</td></tr>`; }).join('');
+      const bars = days.map(y => { const v = totals[y] || [0,0]; const h = v[0] ? Math.max(4, Math.round(v[0]/maxQ*100)) : 0;
+        return `<div class="melt-col${y===d?' sel':''}" title="${ymdLabel(y)} · ${fmt(v[0])}개 · ${fmt(v[1])}원" onclick="event.stopPropagation();window.__meltSetDay('${y}')"><i style="height:${h}%"></i></div>`; }).join('');
+      const trend = `<div class="melt-chart">${bars}</div>
+        <div class="melt-axis"><span>${ymdLabel(days[0])}</span><span>최고 ${fmt(maxQ)}개</span><span>${ymdLabel(days[days.length-1])}</span></div>`;
       body = `
         <div class="melt-daynav">
           <button type="button" ${prevOk?'':'disabled'} onclick="event.stopPropagation();window.__meltSetDay('${addDay(d,-1)}')">◀</button>
@@ -19975,8 +19985,8 @@ document.addEventListener('keydown', function(ev){
         <div class="melt-big"><b>${fmt(t[0])}</b>개 <span>${fmt(t[1])}원</span></div>
         <div class="melt-sub">이 날 판매 매장 TOP 5</div>
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'수량',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'금액',f:o=>fmt(o.a)}])}
-        <div class="melt-sub" style="margin-top:10px;">날짜별 판매량 <span style="color:#5f7d95;font-weight:600;">(행을 누르면 그 날로 이동)</span></div>
-        <table class="melt-trend"><tbody>${trend}</tbody></table>`;
+        <div class="melt-sub" style="margin-top:10px;">날짜별 판매량 <span style="color:#5f7d95;font-weight:600;">(막대를 누르면 그 날로 이동)</span></div>
+        ${trend}`;
     } else {
       const [cq, ca] = cum();
       const nDays = Object.keys(totals).length || 1;
