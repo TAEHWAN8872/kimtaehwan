@@ -876,6 +876,8 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .melt-col.sel i{background:#f0abfc;}
 .melt-col.sel{outline:1px solid #f0abfc;outline-offset:1px;}
 .melt-axis{display:flex;justify-content:space-between;font-size:10px;color:#5f7d95;margin-top:3px;}
+.melt-mgr{font-size:10.5px;color:#c4a3cf;font-weight:600;margin-left:4px;white-space:nowrap;}
+.melt-pop{width:380px;}
 </style>
 </head>
 <body>
@@ -19915,6 +19917,15 @@ document.addEventListener('keydown', function(ev){
 
   const st = { stores: [], mode: 'day', day: null, updatedAt: null };
 
+  // 매장명 → 담당자 (매출 현황판 26년 데이터 ALL 기준, '복호두'·공백 차이는 무시하고 매칭)
+  const normName = n => String(n||'').replace(/^복호두\s*/,'').replace(/\s+/g,'');
+  function managerOf(name){
+    const all = (typeof ALL !== 'undefined' && ALL && ALL.length) ? ALL : (window.ALL || []);
+    const key = normName(name);
+    const hit = all.find(b => normName(b.name) === key);
+    return hit && hit.manager ? hit.manager : '';
+  }
+
   function dayTotals(){ // { ymd: [q,a] }
     const t = {};
     st.stores.forEach(o => Object.entries(o.days).forEach(([d,v]) => { const x = t[d] || (t[d] = [0,0]); x[0] += v[0]; x[1] += v[1]; }));
@@ -19951,7 +19962,7 @@ document.addEventListener('keydown', function(ev){
   function topTable(list, cols){
     if(!list.length) return '<div style="text-align:center;color:#6b8fa8;padding:12px;">판매 기록이 없어요</div>';
     const head = cols.map(c => `<th>${c.h}</th>`).join('');
-    const body = list.map((o,i) => `<tr><td class="rk">${i+1}</td><td>${o.name}</td>${cols.slice(2).map(c => `<td>${c.f(o)}</td>`).join('')}</tr>`).join('');
+    const body = list.map((o,i) => { const mg = managerOf(o.name); return `<tr><td class="rk">${i+1}</td><td>${o.name}${mg ? ` <span class="melt-mgr">${mg}</span>` : ''}</td>${cols.slice(2).map(c => `<td>${c.f(o)}</td>`).join('')}</tr>`; }).join('');
     return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
