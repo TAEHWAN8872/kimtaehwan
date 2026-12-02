@@ -8691,6 +8691,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     const n = name || '';
     // 0순위: 위에서 지정한 고정 목록(호두과자/선물세트/답례품/사이드) — POS 분류/키워드 추정보다 항상 우선
     if(LIVE_PR_EXPLICIT_CATEGORY_MAP.has(n)) return LIVE_PR_EXPLICIT_CATEGORY_MAP.get(n);
+    if(isLivePrNewMenuName_(n)) return '신메뉴'; // 배달앱 이름(예: '멜팅 스노우볼(겨울한정)')도 신메뉴로
     // 1순위: POS 실제 분류명 매핑 (product-category.js가 수집한 데이터).
     // 단, POS 원본 데이터가 "1", "3색버터", "넛티 요거트 볼"처럼 실제로는 호두과자가
     // 아닌 상품을 '호두과자'로 잘못 태깅해둔 경우가 있어서, 위 고정 목록에 없는 상품이
@@ -8713,8 +8714,14 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
   }
   
 const LIVE_PR_EXCLUDED_CATEGORIES = ['커피', '음료', '신메뉴', '포장류'];
+// 신메뉴 키워드 — 배달앱에서 '[크리스마스메뉴] 멜팅 스노우볼 (NEW)'처럼 이름이 달라도 잡히게 (공백 무시)
+const LIVE_PR_NEW_KEYWORDS = ['멜팅'];
+function isLivePrNewMenuName_(name){
+  const n = String(name||'').replace(/\s+/g,'');
+  return LIVE_PR_NEW_KEYWORDS.some(k => n.includes(k));
+}
 function isLivePrExcluded_(name){
-  if(LIVE_PR_EXPLICIT_CATEGORY_MAP.has(name)) return false; // 직접 지정한 상품(예: 멜팅스노우볼)은 항상 노출
+  if(LIVE_PR_EXPLICIT_CATEGORY_MAP.has(name) || isLivePrNewMenuName_(name)) return false; // 직접 지정한 상품(예: 멜팅스노우볼)은 항상 노출
   return LIVE_PR_EXCLUDED_CATEGORIES.includes(classifyLiveProduct_(name));
 }
   async function ensureLivePrProductList_(){
@@ -19928,10 +19935,12 @@ document.addEventListener('keydown', function(ev){
 
   function dayTotals(){ // { ymd: [q,a] }
     const t = {};
-    st.stores.forEach(o => Object.entries(o.days).forEach(([d,v]) => { const x = t[d] || (t[d] = [0,0]); x[0] += v[0]; x[1] += v[1]; }));
+    st.stores.forEach(o => Object.entries(o.days).forEach(([d,v]) => { const x = t[d] || (t[d] = [0,0,0,0]); x[0] += v[0]; x[1] += v[1]; x[2] += v[2]||0; x[3] += v[3]||0; }));
     return t;
   }
-  function cum(){ let q=0,a=0; st.stores.forEach(o => Object.values(o.days).forEach(v => { q+=v[0]; a+=v[1]; })); return [q,a]; }
+  function cum(){ let q=0,a=0,dq=0,da=0; st.stores.forEach(o => Object.values(o.days).forEach(v => { q+=v[0]; a+=v[1]; dq+=v[2]||0; da+=v[3]||0; })); return [q,a,dq,da]; }
+  // 포스 정식명 vs 배달앱 이름(멜팅 스노우볼(겨울한정) 등) 나눠 보여주기
+  const splitLine = (q, dq) => dq > 0 ? `<div class="melt-sub" style="text-align:center;font-weight:600;">포스 ${fmt(q-dq)}개 · 배달앱 이름 ${fmt(dq)}개</div>` : '';
 
   async function refreshMelting(){
     const chip = document.getElementById('meltingChip');
@@ -19944,7 +19953,7 @@ document.addEventListener('keydown', function(ev){
       st.updatedAt = data.sourceUpdatedAt || data.updatedAt;
       st.stores = Object.values(m.stores || {}).map(s => {
         const days = {};
-        Object.entries(s.days || {}).forEach(([d,v]) => { if(d >= MELT_START) days[d] = [Number(v[0])||0, Number(v[1])||0]; });
+        Object.entries(s.days || {}).forEach(([d,v]) => { if(d >= MELT_START) days[d] = [Number(v[0])||0, Number(v[1])||0, Number(v[2])||0, Number(v[3])||0]; });
         return { name: shortName(s.name), days };
       });
       const today = todayYmd();
@@ -19994,12 +20003,13 @@ document.addEventListener('keydown', function(ev){
           <button type="button" ${nextOk?'':'disabled'} onclick="event.stopPropagation();window.__meltSetDay('${addDay(d,1)}')">▶</button>
         </div>
         <div class="melt-big"><b>${fmt(t[0])}</b>개 <span>${fmt(t[1])}원</span></div>
-        <div class="melt-sub">이 날 판매 매장 TOP 5</div>
+        ${splitLine(t[0], t[2]||0)}
+        <div class="melt-sub" style="margin-top:6px;">이 날 판매 매장 TOP 5</div>
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'수량',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'금액',f:o=>fmt(o.a)}])}
         <div class="melt-sub" style="margin-top:10px;">날짜별 판매량 <span style="color:#5f7d95;font-weight:600;">(막대를 누르면 그 날로 이동)</span></div>
         ${trend}`;
     } else {
-      const [cq, ca] = cum();
+      const [cq, ca, cdq] = cum();
       const nDays = Object.keys(totals).length || 1;
       const list = st.stores.map(o => { let q=0,a=0; Object.values(o.days).forEach(v=>{q+=v[0];a+=v[1];}); return { name:o.name, q, a, tq:(o.days[today]||[0])[0] }; })
         .filter(o => o.q > 0).sort((x,y) => y.q - x.q || y.a - x.a).slice(0,5);
@@ -20007,6 +20017,7 @@ document.addEventListener('keydown', function(ev){
       body = `
         <div class="melt-daynav"><span>${ymdLabel(MELT_START)} 출시 ~ ${ymdLabel(today)}</span></div>
         <div class="melt-big"><b>${fmt(cq)}</b>개 <span>${fmt(ca)}원</span></div>
+        ${splitLine(cq, cdq)}
         <div class="melt-sub">판매 매장 ${fmt(sold)}곳 · 하루 평균 ${fmt(Math.round(cq/nDays))}개</div>
         <div class="melt-sub" style="margin-top:8px;">누적 판매 매장 TOP 5</div>
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'오늘',f:o=>fmt(o.tq)},{h:'누적',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'누적 금액',f:o=>fmt(o.a)}])}`;
