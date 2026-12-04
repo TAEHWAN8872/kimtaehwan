@@ -1,6 +1,6 @@
 {
  "안내": "메뉴 목록(menu-products.json)에 없는데 판매량이 많은 상품입니다. 메뉴면 products에 추가, 아니면 ignoreExact/ignorePatterns에 추가하세요.",
- "updatedAt": "2026-12-04T06:17:08.776Z",
+ "updatedAt": "2026-12-04T07:17:08.220Z",
  "months": {
   "202610": [],
   "202611": [
@@ -113,32 +113,32 @@
   "202612": [
    {
     "name": "멜팅스노우볼",
-    "qty": 853,
-    "stores": 141
+    "qty": 879,
+    "stores": 142
    },
    {
     "name": "앙버터 호두과자",
-    "qty": 282,
-    "stores": 58
+    "qty": 294,
+    "stores": 59
    },
    {
     "name": "팥&앙버터 호두과자",
-    "qty": 279,
-    "stores": 51
+    "qty": 287,
+    "stores": 52
    },
    {
     "name": "팥 호두과자",
-    "qty": 176,
+    "qty": 182,
     "stores": 50
    },
    {
     "name": "앙버터호두과자",
-    "qty": 136,
+    "qty": 139,
     "stores": 23
    },
    {
     "name": "간식용 호두과자",
-    "qty": 123,
+    "qty": 124,
     "stores": 25
    }
   ]
