@@ -20004,11 +20004,11 @@ document.addEventListener('keydown', function(ev){
     const groups = {};
     rest.forEach(b => { const m = b.manager || '담당자 미지정'; (groups[m] = groups[m] || []).push(b.name); });
     const keys = Object.keys(groups).sort((a,b) => groups[b].length - groups[a].length || a.localeCompare(b,'ko'));
-    const body = rest.length ? keys.map(m => `<div class="melt-ug"><div class="melt-ugh">${m} <span>${groups[m].length}곳</span></div>
+    const body = rest.length ? keys.map(m => `<div class="melt-ug"><div class="melt-ugh">${m} <span>${groups[m].length}개 점포</span></div>
         <div class="melt-ugl">${groups[m].sort((a,b)=>a.localeCompare(b,'ko')).map(n => `<span>${n}</span>`).join('')}</div></div>`).join('')
       : '<div style="text-align:center;color:#86efac;padding:14px;">🎉 모든 매장이 판매했어요</div>';
     return `<div class="melt-right">
-        <div class="melt-sub" style="display:flex;justify-content:space-between;"><span>${title}</span><span style="color:#fca5a5;">${fmt(rest.length)}곳 / 전체 ${fmt(all.length)}곳</span></div>
+        <div class="melt-sub" style="display:flex;justify-content:space-between;"><span>${title}</span><span style="color:#fca5a5;">${fmt(rest.length)}개 점포 / 전체 ${fmt(all.length)}개 점포</span></div>
         <div class="melt-ulist">${body}</div>
       </div>`;
   }
@@ -20116,7 +20116,7 @@ document.addEventListener('keydown', function(ev){
         <div class="melt-daynav"><span>${ymdLabel(MELT_START)} 출시 ~ ${ymdLabel(today)}</span></div>
         <div class="melt-big"><b>${fmt(cq)}</b>개 <span>${fmt(ca)}원</span></div>
         ${splitLine(cq, cdq)}
-        <div class="melt-sub">판매 매장 ${fmt(sold)}곳 · 하루 평균 ${fmt(Math.round(cq/nDays))}개</div>
+        <div class="melt-sub">판매 매장 ${fmt(sold)}개 점포 · 하루 평균 ${fmt(Math.round(cq/nDays))}개</div>
         <div class="melt-sub" style="margin-top:8px;">누적 판매 매장 TOP 5</div>
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'오늘',f:o=>fmt(o.tq)},{h:'누적',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'누적 금액',f:o=>fmt(o.a)}])}`;
       const soldCum = st.stores.filter(o => Object.values(o.days).some(v => v[0] > 0)).map(o => o.name);
