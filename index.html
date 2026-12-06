@@ -878,6 +878,17 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .melt-axis{display:flex;justify-content:space-between;font-size:10px;color:#5f7d95;margin-top:3px;}
 .melt-mgr{font-size:10.5px;color:#c4a3cf;font-weight:600;margin-left:4px;white-space:nowrap;}
 .melt-pop{width:380px;}
+.melt-pop{width:min(760px,calc(100vw - 16px));}
+.melt-cols{display:flex;gap:14px;align-items:stretch;}
+.melt-left{flex:0 0 360px;min-width:0;}
+.melt-right{flex:1 1 auto;min-width:0;margin-top:10px;border-left:1px solid #1e3347;padding-left:14px;display:flex;flex-direction:column;}
+.melt-ulist{margin-top:6px;max-height:420px;overflow:auto;padding-right:4px;}
+.melt-ug{margin-bottom:8px;}
+.melt-ugh{font-size:11.5px;font-weight:800;color:#f5d0fe;margin-bottom:3px;}
+.melt-ugh span{color:#8fb8dd;font-weight:600;margin-left:4px;}
+.melt-ugl{display:flex;flex-wrap:wrap;gap:4px;}
+.melt-ugl span{font-size:11px;padding:2px 7px;border-radius:5px;background:#13263a;border:1px solid #1e3347;color:#d7e6f5;white-space:nowrap;}
+@media (max-width:780px){.melt-cols{flex-direction:column;}.melt-left{flex:none;}.melt-right{border-left:none;padding-left:0;border-top:1px solid #1e3347;padding-top:8px;}}
 </style>
 </head>
 <body>
@@ -19968,6 +19979,23 @@ document.addEventListener('keydown', function(ev){
     }
   }
 
+  // 미판매 매장 패널 — 전체 매장(현황판 ALL) 중 soldSet에 없는 매장, 담당자별로 묶어서
+  function unsoldPanel(soldNames, title){
+    const all = (typeof ALL !== 'undefined' && ALL && ALL.length) ? ALL : (window.ALL || []);
+    const sold = new Set(soldNames.map(normName));
+    const rest = all.filter(b => !sold.has(normName(b.name)));
+    const groups = {};
+    rest.forEach(b => { const m = b.manager || '담당자 미지정'; (groups[m] = groups[m] || []).push(b.name); });
+    const keys = Object.keys(groups).sort((a,b) => groups[b].length - groups[a].length || a.localeCompare(b,'ko'));
+    const body = rest.length ? keys.map(m => `<div class="melt-ug"><div class="melt-ugh">${m} <span>${groups[m].length}곳</span></div>
+        <div class="melt-ugl">${groups[m].sort((a,b)=>a.localeCompare(b,'ko')).map(n => `<span>${n}</span>`).join('')}</div></div>`).join('')
+      : '<div style="text-align:center;color:#86efac;padding:14px;">🎉 모든 매장이 판매했어요</div>';
+    return `<div class="melt-right">
+        <div class="melt-sub" style="display:flex;justify-content:space-between;"><span>${title}</span><span style="color:#fca5a5;">${fmt(rest.length)}곳 / 전체 ${fmt(all.length)}곳</span></div>
+        <div class="melt-ulist">${body}</div>
+      </div>`;
+  }
+
   function topTable(list, cols){
     if(!list.length) return '<div style="text-align:center;color:#6b8fa8;padding:12px;">판매 기록이 없어요</div>';
     const head = cols.map(c => `<th>${c.h}</th>`).join('');
@@ -20008,6 +20036,8 @@ document.addEventListener('keydown', function(ev){
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'수량',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'금액',f:o=>fmt(o.a)}])}
         <div class="melt-sub" style="margin-top:10px;">날짜별 판매량 <span style="color:#5f7d95;font-weight:600;">(막대를 누르면 그 날로 이동)</span></div>
         ${trend}`;
+      const soldDay = st.stores.filter(o => (o.days[d]||[0])[0] > 0).map(o => o.name);
+      body = `<div class="melt-cols"><div class="melt-left">${body}</div>${unsoldPanel(soldDay, `${ymdLabel(d)} 미판매 매장`)}</div>`;
     } else {
       const [cq, ca, cdq] = cum();
       const nDays = Object.keys(totals).length || 1;
@@ -20021,6 +20051,8 @@ document.addEventListener('keydown', function(ev){
         <div class="melt-sub">판매 매장 ${fmt(sold)}곳 · 하루 평균 ${fmt(Math.round(cq/nDays))}개</div>
         <div class="melt-sub" style="margin-top:8px;">누적 판매 매장 TOP 5</div>
         ${topTable(list, [{h:'#'},{h:'매장'},{h:'오늘',f:o=>fmt(o.tq)},{h:'누적',f:o=>'<b>'+fmt(o.q)+'</b>'},{h:'누적 금액',f:o=>fmt(o.a)}])}`;
+      const soldCum = st.stores.filter(o => Object.values(o.days).some(v => v[0] > 0)).map(o => o.name);
+      body = `<div class="melt-cols"><div class="melt-left">${body}</div>${unsoldPanel(soldCum, '출시 후 한 번도 안 판 매장')}</div>`;
     }
     const upd = st.updatedAt ? new Date(st.updatedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
     pop.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
