@@ -194,6 +194,10 @@ jobs:
         env:
           TPAY_TOKEN: ${{ secrets.TPAY_TOKEN }}
         run: node scripts/catchup.js
+      - name: 마감 안 한 매장·날짜를 실시간 주문 합계로 채우기 (API 호출 없음 — 정산 0원 보정, 지난 날짜 채우기 다음에 실행)
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
+        continue-on-error: true
+        run: node scripts/fill-realtime-days.js
       - name: 상품분류 매핑 갱신 (매일 1회 스케줄 or 수동-product-category)
         if: github.event.schedule == '0 18 * * *' || github.event.inputs.mode == 'product-category'
         env:

@@ -905,6 +905,15 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .mg-bar i{display:block;height:100%;background:linear-gradient(90deg,#a21caf,#f0abfc);border-radius:6px;}
 .mg-val{display:flex;flex-direction:column;align-items:flex-end;color:#d7e6f5;white-space:nowrap;}
 .mg-val b{color:#fff;}
+.live-table td.rt{background:rgba(251,191,36,0.10)!important;color:#fde68a;position:relative;}
+.rt-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#fbbf24;margin-left:4px;vertical-align:middle;}
+.rt-panel{margin:0 0 10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.35);border-radius:10px;padding:9px 14px;color:#fde68a;font-size:13px;}
+.rt-panel summary{cursor:pointer;list-style:none;}
+.rt-panel summary span{color:#c9a85c;font-size:11.5px;margin-left:6px;}
+.rt-list{margin-top:8px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;}
+.rt-item{display:grid;grid-template-columns:150px 90px 1fr 150px;gap:10px;font-size:12.5px;color:#e5e7eb;padding:4px 0;border-top:1px solid rgba(251,191,36,0.15);}
+.rt-mgr{color:#9fb6cc;}.rt-days{color:#fde68a;}.rt-cnt{text-align:right;color:#cbd5e1;}
+@media (max-width:760px){.rt-item{grid-template-columns:1fr 1fr;}}
 </style>
 </head>
 <body>
@@ -6718,7 +6727,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
   // channelDays에는 매출이 있으므로, 정산 매출이 0/없음이면 실시간 주문 합계로 채운다.
   function fillDaysFromRealtime_(days, chDays){
     const byDate = {};
-    days.forEach(d => { byDate[d.SDA_DT] = d; });
+    days.forEach(d => { byDate[d.SDA_DT] = d; if(d.SRC === 'RT') d.__fromRealtime = true; });
     Object.entries(chDays || {}).forEach(([ymd, chMap]) => {
       let amt = 0, on = 0;
       Object.entries(chMap || {}).forEach(([ch, v]) => { const a = Number(v && v.amount) || 0; amt += a; if(ch !== '포스') on += a; });
@@ -6832,16 +6841,23 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     let grandTotal = 0;
     let errorCount = 0;
     let salesStoreCount = 0; // 매출(>0)이 하루라도 있었던 매장 수
+    const rtList = []; // 마감 미전송(실시간으로 채운) 매장·날짜
 
     // 1단계: 정렬 가능한 필드(rowTotal, openDays, avgByYear 등)를 미리 계산
     const computed = rows.map(r => {
       if(r.error) return { ...r, isError: true, rowTotal: 0, openDays: 0, avgByYear: {}, cellsHtml: '' };
-      const byDate = {};
-      (r.days||[]).forEach(day => { byDate[day.SDA_DT] = day.SA_AMT_TTL || 0; });
+      const byDate = {}; const rtDates = {};
+      (r.days||[]).forEach(day => { byDate[day.SDA_DT] = day.SA_AMT_TTL || 0; if(day.__fromRealtime) rtDates[day.SDA_DT] = 1; });
       let rowTotal = 0;
       let openDays = 0;
       const cellsHtml = dates.map(d => {
         const v = byDate[d.ymd] || 0;
+        if(rtDates[d.ymd] && v > 0){
+          openDays++; rowTotal += v; totalByDate[d.ymd] += v; storeCountByDate[d.ymd]++;
+          rtList.push({ name: r.name, manager: r.manager, ymd: d.ymd, wd: d.wd, v });
+          const cls = ['rt', (d.wd === 0 || d.wd === 6) ? 'wknd' : ''].filter(Boolean).join(' ');
+          return `<td class="${cls}" title="마감(정산) 미전송 — 실시간 주문 합계로 채운 값">${v.toLocaleString()}<i class="rt-dot"></i></td>`;
+        }
         if(v > 0) openDays++;
         rowTotal += v;
         totalByDate[d.ymd] += v;
@@ -6964,7 +6980,19 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
 
     // 하루만 조회하면 날짜 칸과 합계 칸 숫자가 똑같으므로 맨 끝 '합계' 칸은 숨김 (엑셀 다운로드에는 그대로 포함)
     const singleDayCls = (!isPeriod && dates.length === 1) ? ' live-single-day' : '';
-    wrap.innerHTML = `
+    const todayY = (() => { const t = new Date(Date.now() + 9*3600*1000); return t.toISOString().slice(0,10).replace(/-/g,''); })();
+    const rtPast = rtList.filter(x => x.ymd < todayY);
+    let rtPanel = '';
+    if(rtPast.length){
+      const byStore = {};
+      rtPast.forEach(x => { const o = byStore[x.name] || (byStore[x.name] = { name:x.name, manager:x.manager, days:[], sum:0 }); o.days.push(x); o.sum += x.v; });
+      const list = Object.values(byStore).sort((a,b) => b.days.length - a.days.length || b.sum - a.sum);
+      const amt = rtPast.reduce((a,x) => a + x.v, 0);
+      const wdK = '일월화수목금토';
+      rtPanel = `<details class="rt-panel"><summary>⚠️ 마감(정산) 미전송 <b>${list.length}개 점포 · ${rtPast.length}건</b> — 실시간 주문 합계 <b>${amt.toLocaleString()}원</b>으로 채움 <span>(눌러서 목록 보기 · 표에서 <i class="rt-dot"></i> 표시 칸)</span></summary>
+        <div class="rt-list">${list.map(o => `<div class="rt-item"><b>${o.name}</b><span class="rt-mgr">${o.manager || '-'}</span><span class="rt-days">${o.days.map(x => `${+x.ymd.slice(4,6)}/${+x.ymd.slice(6,8)}(${wdK[x.wd]})`).join(', ')}</span><span class="rt-cnt">${o.days.length}일 · ${o.sum.toLocaleString()}원</span></div>`).join('')}</div></details>`;
+    }
+    wrap.innerHTML = `${rtPanel}
       <div class="live-table-card">
         <div class="live-table-scroll">
           <table class="live-table${singleDayCls}">

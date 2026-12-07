@@ -84,8 +84,13 @@ async function main() {
     if (start > end) start = end;
   }
   const dates = listDates(start, end);
+  // [2026-12-07] 마감(정산)은 하루 늦게 하는 매장이 있어서, 정산 매출(REQ_CODE 4)만 최근 3일을 매번 다시 받는다.
+  // (REQ4는 매장당 1번 호출로 구간 전체를 받으므로 호출 수는 늘지 않음. 주문·품목은 새 날짜만)
+  const SETTLE_RECHECK_DAYS = Number(process.env.CATCHUP_SETTLE_RECHECK_DAYS || 3);
+  const recheckFrom = addDaysYmd(end, -(SETTLE_RECHECK_DAYS - 1));
+  const settleStart = (process.env.CATCHUP_START ? start : (recheckFrom < start ? recheckFrom : start));
   const storeMap = readJson(STORE_MAP_PATH, []); // [[name, code], ...]
-  console.log(`지난 날짜 채우기 시작: ${start} ~ ${end} (${dates.length}일), 매장 ${storeMap.length}개`);
+  console.log(`지난 날짜 채우기 시작: 주문·품목 ${start} ~ ${end} (${dates.length}일), 정산 재확인 ${settleStart} ~ ${end}, 매장 ${storeMap.length}개`);
 
   const live = readJson(LIVE_PATH, { STORES: {} });
   const prod = readJson(PRODUCT_PATH, { STORES: {} });
@@ -94,13 +99,13 @@ async function main() {
 
   let calls = 0, fails = 0;
   const failLog = [];
-  const inRange = (d) => d >= start && d <= end;
+  const inRange = (d) => d >= settleStart && d <= end;
 
   for (let i = 0; i < storeMap.length; i++) {
     const [name, code] = storeMap[i];
 
     // 1) 일별 확정 매출 — 매장당 1번 호출로 구간 전체
-    const r = await fetchOneStoreRange(token, code, start, end); calls++;
+    const r = await fetchOneStoreRange(token, code, settleStart, end); calls++;
     const prevL = live.STORES[code] || { name, days: [] };
     if (r.error) {
       fails++; failLog.push(`${code}(${name}) 일별: ${r.error}`);
