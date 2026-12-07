@@ -6923,8 +6923,13 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     const avgOpenDaysTotal = storeCountTotal > 0
       ? Math.round(computed.filter(r => !r.isError).reduce((s,r) => s + (r.openDays||0), 0) / storeCountTotal * 10) / 10
       : 0;
+    // 매장 1곳만 조회(검색)하면 '매장당 평균'은 합계와 같아지므로, 매출 있는 날 수로 나눈 일평균을 보여준다
+    const salesDays = dates.filter(d => (totalByDate[d.ymd]||0) > 0).length;
+    const avgNoteTotal = (storeCountWithSales === 1 && salesDays > 0)
+      ? `(일평균 ${Math.round(grandTotal / salesDays).toLocaleString()}원 · 매출 있는 ${salesDays}일)`
+      : `(매장당 평균 ${avgPerStoreTotal.toLocaleString()}원 · ${storeCountWithSales}개)`;
     const totalRowMid = isPeriod
-      ? `<td>${grandTotal.toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(매장당 평균 ${avgPerStoreTotal.toLocaleString()}원 · ${storeCountWithSales}개)</span></td>${yearGroups.map(g => `<td>${(avgTotalByYear[g.year]||0).toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(${storeCountWithSales}개 매장)</span></td>`).join('')}${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}`
+      ? `<td>${grandTotal.toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">${avgNoteTotal}</span></td>${yearGroups.map(g => `<td>${(avgTotalByYear[g.year]||0).toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(${storeCountWithSales}개 매장)</span></td>`).join('')}${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}`
       : `${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}<td>${grandTotal.toLocaleString()}</td>`;
 
     const totalRow = `<tr class="total-row">
@@ -8450,7 +8455,12 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     const avgOpenDaysTotal = storeCountTotal > 0
       ? Math.round(computed.filter(r => !r.isError).reduce((s,r) => s + (r.openDays||0), 0) / storeCountTotal * 10) / 10
       : 0;
-    const totalRowMid = `<td>${grandTotal.toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(매장당 평균 ${avgPerStoreTotal.toLocaleString()}원 · ${storeCountWithSales}개)</span></td>${yearGroups.map(g => `<td>${(avgTotalByYear[g.year]||0).toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(${storeCountWithSales}개 매장)</span></td>`).join('')}${months.map(m => `<td>${totalByMonth[m].toLocaleString()}</td>`).join('')}`;
+    // 매장 1곳만 조회(검색)하면 '매장당 평균'은 합계와 같아지므로, 매출 있는 달 수로 나눈 월평균을 보여준다
+    const salesMonths = months.filter(m => (totalByMonth[m]||0) > 0).length;
+    const avgNoteTotalM = (storeCountWithSales === 1 && salesMonths > 0)
+      ? `(월평균 ${Math.round(grandTotal / salesMonths).toLocaleString()}원 · 매출 있는 ${salesMonths}개월)`
+      : `(매장당 평균 ${avgPerStoreTotal.toLocaleString()}원 · ${storeCountWithSales}개)`;
+    const totalRowMid = `<td>${grandTotal.toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">${avgNoteTotalM}</span></td>${yearGroups.map(g => `<td>${(avgTotalByYear[g.year]||0).toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(${storeCountWithSales}개 매장)</span></td>`).join('')}${months.map(m => `<td>${totalByMonth[m].toLocaleString()}</td>`).join('')}`;
 
     const totalRow = `<tr class="total-row">
         <td>전체 합계${errorCount ? ` <span style="font-weight:400;color:#e0895c;">(조회실패 ${errorCount}개 제외)</span>` : ''}</td>
