@@ -3178,19 +3178,30 @@ function renderHero(data, idx, isAuto){
   const r25=data.map(b=>get25Cmp(b.name,idx)).filter(v=>v>0);
   const avg25=r25.length?r25.reduce((s,v)=>s+v,0)/r25.length:0;
   const avgYoy=avg25>0?(avg-avg25)/avg25*100:null;
-  // 매장 1곳만 검색했을 때: '매장당 평균'이 그 달 매출과 같아지므로, 그 매장의 1월~선택 월 중
-  // 매출 있는 달(오픈월 제외) 평균 = 월평균을 보여준다. 전년비는 같은 달들의 25년 평균과 비교.
+  // 검색·담당자 필터로 일부 매장만 볼 때: 그 달 하나의 매장당 평균 대신,
+  // 매장별 1월~선택 월 중 매출 있는 달(오픈월 제외)의 월평균을 내고 그걸 매장 수로 평균 = '매장당 월평균'.
+  // (1곳이면 그 매장의 월평균) 전년비는 같은 매장·같은 달들의 25년 값과 비교.
   let avgLbl='매장당 평균', avgShow=avg, avgYoyShow=avgYoy, avgNote=nPartial?` · 오픈월 ${nPartial}개점 제외`:'';
-  if(data.length===1){
-    const b=data[0], openIdx=get25OpenIdx(b.name), oi=getOpenInfo(b);
-    const idxs=[]; for(let i=0;i<=idx;i++){ if((b.months[i]||0)>0 && oi.partial!==i) idxs.push(i); }
-    if(idxs.length){
-      avgShow=idxs.reduce((a,i)=>a+(b.months[i]||0),0)/idxs.length;
-      const p25=idxs.map(i=>get25Cmp(b.name,i)).filter(v=>v>0);
-      const a25=p25.length?p25.reduce((a,v)=>a+v,0)/p25.length:0;
-      avgYoyShow=(a25>0&&!oi.reopened)?(avgShow-a25)/a25*100:null;
-      avgLbl=`월평균 <span class="hero-tag">${MONTHS[idxs[0]]}~${MONTHS[idxs[idxs.length-1]]}</span>`;
-      avgNote=` · 매출 있는 ${idxs.length}개월${oi.partial>=0&&oi.partial<=idx?' (오픈월 제외)':''}`;
+  if(data.length < ALL.length){
+    let sum26=0, sum25=0, n25=0, nStores=0, firstI=99, lastI=-1, nMonths=0;
+    const per=[];
+    data.forEach(b => {
+      const oi=getOpenInfo(b);
+      const idxs=[]; for(let i=0;i<=idx;i++){ if((b.months[i]||0)>0 && oi.partial!==i) idxs.push(i); }
+      if(!idxs.length) return;
+      const a26=idxs.reduce((a,i)=>a+(b.months[i]||0),0)/idxs.length;
+      sum26+=a26; nStores++; nMonths=Math.max(nMonths, idxs.length);
+      firstI=Math.min(firstI, idxs[0]); lastI=Math.max(lastI, idxs[idxs.length-1]);
+      const p25=oi.reopened?[]:idxs.map(i=>get25Cmp(b.name,i)).filter(v=>v>0);
+      if(p25.length){ sum25+=p25.reduce((a,v)=>a+v,0)/p25.length; n25++; }
+    });
+    if(nStores){
+      avgShow=sum26/nStores;
+      const a25=n25?sum25/n25:0;
+      avgYoyShow=a25>0?(avgShow-a25)/a25*100:null;
+      const rng=`${MONTHS[firstI]}~${MONTHS[lastI]}`;
+      avgLbl=(nStores===1?'월평균':'매장당 월평균')+` <span class="hero-tag">${rng}</span>`;
+      avgNote=nStores===1?` · 매출 있는 ${nMonths}개월 (오픈월 제외)`:` · ${nStores}개 매장 · 매출 있는 달 기준 (오픈월 제외)`;
     }
   }
   const withGoal=rows.filter(x=>x.goal>0), ok=withGoal.filter(x=>x.cur>=x.goal);
