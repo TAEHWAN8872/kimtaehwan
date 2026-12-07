@@ -6712,6 +6712,26 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     return out;
   }
 
+  // [2026-12-07] 정산확정(REQ_CODE 4) 매출이 0으로 오는 매장·날짜 보정.
+  // 마감(정산)이 안 넘어온 매장은 정산 데이터가 0원 줄로 와서 현황판 합계가 포스 프로그램보다 적게 나왔다
+  // (예: 화정점 12/1~12/5 매일 0원, 12/3 전체 −741만원). 같은 날 실시간 주문(REQ_CODE 3)으로 모은
+  // channelDays에는 매출이 있으므로, 정산 매출이 0/없음이면 실시간 주문 합계로 채운다.
+  function fillDaysFromRealtime_(days, chDays){
+    const byDate = {};
+    days.forEach(d => { byDate[d.SDA_DT] = d; });
+    Object.entries(chDays || {}).forEach(([ymd, chMap]) => {
+      let amt = 0, on = 0;
+      Object.entries(chMap || {}).forEach(([ch, v]) => { const a = Number(v && v.amount) || 0; amt += a; if(ch !== '포스') on += a; });
+      if(amt <= 0) return;
+      const cur = byDate[ymd];
+      if(cur && Number(cur.SA_AMT_TTL) > 0) return; // 정산 매출이 있으면 그대로
+      if(cur){ cur.SA_AMT_TTL = amt; cur.SA_ON_AMT = cur.SA_ON_AMT || on; cur.__fromRealtime = true; }
+      else { const d = { SDA_DT: ymd, SA_AMT_TTL: amt, SA_ON_AMT: on, __fromRealtime: true }; days.push(d); byDate[ymd] = d; }
+    });
+    days.sort((x,y) => x.SDA_DT < y.SDA_DT ? -1 : x.SDA_DT > y.SDA_DT ? 1 : 0);
+    return days;
+  }
+
   // 두 서브탭이 공유하는 조회 함수: GitHub Actions가 갱신하는 정적 json에서 원본 데이터를 가져온다
   async function fetchLiveDaily_(start, end){
     const res = await fetch(`${LIVE_DATA_URL}?_=${Date.now()}`); // 쿼리스트링으로 캐시 우회
@@ -6721,10 +6741,11 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     const stores = {};
     Object.entries(raw.STORES || {}).forEach(([code, s]) => {
       if(s.error){ stores[code] = s; return; }
+      const chDays = filterChannelDays_(s.channelDays, start, end);
       stores[code] = {
         name: s.name,
-        days: (s.days||[]).filter(d => d.SDA_DT >= start && d.SDA_DT <= end),
-        channelDays: filterChannelDays_(s.channelDays, start, end)
+        days: fillDaysFromRealtime_((s.days||[]).filter(d => d.SDA_DT >= start && d.SDA_DT <= end), chDays),
+        channelDays: chDays
       };
     });
 
