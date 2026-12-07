@@ -3178,6 +3178,21 @@ function renderHero(data, idx, isAuto){
   const r25=data.map(b=>get25Cmp(b.name,idx)).filter(v=>v>0);
   const avg25=r25.length?r25.reduce((s,v)=>s+v,0)/r25.length:0;
   const avgYoy=avg25>0?(avg-avg25)/avg25*100:null;
+  // 매장 1곳만 검색했을 때: '매장당 평균'이 그 달 매출과 같아지므로, 그 매장의 1월~선택 월 중
+  // 매출 있는 달(오픈월 제외) 평균 = 월평균을 보여준다. 전년비는 같은 달들의 25년 평균과 비교.
+  let avgLbl='매장당 평균', avgShow=avg, avgYoyShow=avgYoy, avgNote=nPartial?` · 오픈월 ${nPartial}개점 제외`:'';
+  if(data.length===1){
+    const b=data[0], openIdx=get25OpenIdx(b.name), oi=getOpenInfo(b);
+    const idxs=[]; for(let i=0;i<=idx;i++){ if((b.months[i]||0)>0 && oi.partial!==i) idxs.push(i); }
+    if(idxs.length){
+      avgShow=idxs.reduce((a,i)=>a+(b.months[i]||0),0)/idxs.length;
+      const p25=idxs.map(i=>get25Cmp(b.name,i)).filter(v=>v>0);
+      const a25=p25.length?p25.reduce((a,v)=>a+v,0)/p25.length:0;
+      avgYoyShow=(a25>0&&!oi.reopened)?(avgShow-a25)/a25*100:null;
+      avgLbl=`월평균 <span class="hero-tag">${MONTHS[idxs[0]]}~${MONTHS[idxs[idxs.length-1]]}</span>`;
+      avgNote=` · 매출 있는 ${idxs.length}개월${oi.partial>=0&&oi.partial<=idx?' (오픈월 제외)':''}`;
+    }
+  }
   const withGoal=rows.filter(x=>x.goal>0), ok=withGoal.filter(x=>x.cur>=x.goal);
   const okPct=withGoal.length?Math.round(ok.length/withGoal.length*100):0;
   const warn=rows.filter(x=>x.rate!=null&&x.rate<=-10).sort((a,b)=>a.rate-b.rate);
@@ -3189,9 +3204,9 @@ function renderHero(data, idx, isAuto){
       <div class="hero-sub"><span class="${pctCls(mom)}">전월 ${pctTxt(mom)}</span> · <span class="${pctCls(yoy)}">전년 ${pctTxt(yoy)}</span> · ${rows.length}개 매장</div>
     </div>
     <div class="hero-card">
-      <div class="hero-lbl">매장당 평균</div>
-      <div class="hero-val sm">${fmt(avg)}</div>
-      <div class="hero-sub"><span class="${pctCls(avgYoy)}">전년 ${pctTxt(avgYoy)}</span>${nPartial?` · 오픈월 ${nPartial}개점 제외`:''}</div>
+      <div class="hero-lbl">${avgLbl}</div>
+      <div class="hero-val sm">${fmt(avgShow)}</div>
+      <div class="hero-sub"><span class="${pctCls(avgYoyShow)}">전년 ${pctTxt(avgYoyShow)}</span>${avgNote}</div>
     </div>
     <div class="hero-card kpi-click" onclick="openStoreListModal(window.__heroLists.mon+' 목표 달성 매장','전년 같은 달 +5% 이상 · '+window.__heroLists.ok.length+'개',window.__heroLists.ok)">
       <div class="hero-lbl">목표 달성 매장 <span class="hero-tag">전년 +5%</span></div>
