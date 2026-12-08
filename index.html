@@ -965,7 +965,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 </head>
 <body>
 
-<!-- ===== 화면 로그인 (운영팀=전체, 담당자=본인 매장만) ===== -->
+<!-- ===== 화면 로그인 (관리자=전체, 담당자=본인 매장만) ===== -->
 <style>
 .login-gate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 30% 20%,#14304d 0%,#08121e 70%);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;}
 .login-box{width:min(360px,100%);background:#0f1c2c;border:1px solid #1e3347;border-radius:16px;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.55);color:#d7e6f5;}
@@ -995,7 +995,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 (function(){
   // 비밀번호 원문은 저장하지 않고 '아이디:비밀번호'의 SHA-256 값만 비교 (화면 전용 로그인)
   var USERS = {
-    '운영팀': { h:'63b559ad7e9aa2a4c785830aabf59c6b4b15e6a201162d7a822f14023978acc1', mgr:null },
+    '관리자': { h:'1090433e3b9e80bcfe7fe4a89d6317a8689c5127e0eadd345c6f4305a9937a6f', mgr:null },
     '김태환': { h:'8ea4fbac31e1c6df3e36e278376b6d915d9d2c39b72abe780ddc05dd7e73b4cc', mgr:'김태환 과장' },
     '이중섭': { h:'3b1978b946ca5233be0f93f3557b9d823e3e9ef8a301bd1b6299b184b0f16a29', mgr:'이중섭 대리' },
     '임도형': { h:'b61b7b227cc186438d4556cfe4dd806624b6784f9c06e81be00593c5a3de3464', mgr:'임도형 과장' },
@@ -1171,7 +1171,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       <button class="upload-btn" id="spkStatusBtn" onclick="window.openSpikeStatus()" style="border-color:#4ade80;color:#4ade80;cursor:pointer;">✅ 매출 변동 확인 현황</button>
       <span class="login-chip" id="loginChip"></span>
       <button class="upload-btn" onclick="window.__bkLogout()" style="border-color:#f87171;color:#fca5a5;cursor:pointer;">로그아웃</button>
-      <script>(function(){ var a = window.__AUTH; var c = document.getElementById('loginChip'); if (c) c.textContent = a ? ('👤 ' + (a.mgr || '운영팀') + (a.mgr ? ' · 담당 매장만' : ' · 전체')) : ''; if (a && a.mgr) { var b = document.getElementById('spkStatusBtn'); if (b) b.style.display = 'none'; } })();</script>
+      <script>(function(){ var a = window.__AUTH; var c = document.getElementById('loginChip'); if (c) c.textContent = a ? ('👤 ' + (a.mgr || '관리자') + (a.mgr ? ' · 담당 매장만' : ' · 전체')) : ''; if (a && a.mgr) { var b = document.getElementById('spkStatusBtn'); if (b) b.style.display = 'none'; } })();</script>
       <button class="upload-btn" id="maskBtn" onclick="toggleMaskNames()" style="border-color:#6b8fa8;color:#6b8fa8;cursor:pointer;">
         👁️ 매장명 가리기
       </button>
@@ -20458,7 +20458,7 @@ document.addEventListener('keydown', function(ev){
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // '이번 주 다시 보지 않기' — 이 PC에서 그 담당자 알림창을 이번 주(월~일) 동안 숨김
   const weekKey = () => { const d = new Date(Date.now() + 9*3600*1000); const wdn = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wdn); return d.toISOString().slice(0,10).replace(/-/g,''); };
-  const HIDE_KEY = 'spike_hide_week_v1';
+  const HIDE_KEY = 'spike_hide_week_v2_' + ((window.__AUTH && window.__AUTH.id) || 'guest'); // 로그인 계정별로 따로 저장
   const hiddenSet = () => { try { const o = JSON.parse(localStorage.getItem(HIDE_KEY) || '{}'); return o.week === weekKey() ? new Set(o.managers || []) : new Set(); } catch(e){ return new Set(); } };
   const hideThisWeek = (mgr, on) => { try { const set = hiddenSet(); on ? set.add(mgr) : set.delete(mgr); localStorage.setItem(HIDE_KEY, JSON.stringify({ week: weekKey(), managers: [...set] })); } catch(e){} };
   let DATA = null, CHECKS = { store: {}, daily: {} }; // store[date|manager|name] = {at}, daily[date|manager] = {at}
