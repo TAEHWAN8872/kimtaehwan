@@ -20504,7 +20504,7 @@ document.addEventListener('keydown', function(ev){
         <span class="spk-rate ${cls}">${rate}</span></li>`;
     }).join('') : '<div class="spk-empty">±' + (DATA.threshold||20) + '% 이상 변동 매장이 없어요 👍</div>';
     return `<div class="spk-card" data-mgr="${esc(mgr)}">
-      <div class="spk-head"><h3>${esc(mgr)} · <span>${list.length}곳</span></h3><button class="spk-x" title="닫기" onclick="window.__spkClose(this)">×</button></div>
+      <div class="spk-head"><h3>${esc(mgr)} · <span>${list.length}개 매장</span></h3><button class="spk-x" title="닫기" onclick="window.__spkClose(this)">×</button></div>
       <div class="spk-sub">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate)} · ±${DATA.threshold||20}% 이상</div>
       <ul class="spk-list">${items}</ul>
       <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
@@ -20529,7 +20529,7 @@ document.addEventListener('keydown', function(ev){
       return;
     }
     const card = btn.closest('.spk-card'); const all = card.querySelectorAll('.spk-list input'); const left = Array.from(all).filter(x => !x.checked).length;
-    if(left && !confirm(`아직 확인 안 한 매장이 ${left}곳 있어요. 그래도 오늘 확인 완료로 할까요?`)) return;
+    if(left && !confirm(`아직 확인 안 한 매장이 ${left}개 있어요. 그래도 오늘 확인 완료로 할까요?`)) return;
     btn.disabled = true;
     await saveCheck('daily', { date: day, manager: mgr, done: true });
     const t = new Date(); btn.disabled = false;
@@ -20604,10 +20604,10 @@ document.addEventListener('keydown', function(ev){
       const chips = list.map(s => `<span class="${CHECKS.store[`${day}|${m}|${s.name}`]?'c':''}" title="${s.rate}%">${CHECKS.store[`${day}|${m}|${s.name}`]?'✔ ':''}${esc(s.name)} ${s.rate>=0?'▲':'▼'}${Math.abs(s.rate).toFixed(0)}%</span>`).join('');
       return `<tr><td style="font-weight:700;white-space:nowrap;">${esc(m)}</td><td>${badge}</td><td>${pb}</td><td class="l"><div class="spk-chips">${chips || '-'}</div></td></tr>`;
     }).join('');
-    document.getElementById('spkStatusBody').innerHTML = `<div style="font-size:12px;color:#6b8fa8;margin-bottom:8px;">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate||day)} · ±${DATA.threshold||20}% 이상 변동 매장 ${info.stores.length}곳</div>
+    document.getElementById('spkStatusBody').innerHTML = `<div style="font-size:12px;color:#6b8fa8;margin-bottom:8px;">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate||day)} · ±${DATA.threshold||20}% 이상 변동 ${info.stores.length}개 매장</div>
       <div style="display:flex;gap:10px;margin:0 0 12px;flex-wrap:wrap;">
-        <div style="flex:1;min-width:150px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#93c5fd;">▼ 하락 매장</div><div style="font-size:22px;font-weight:800;color:#60a5fa;">${info.stores.filter(s=>s.rate<0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 점포</span></div></div>
-        <div style="flex:1;min-width:150px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#fca5a5;">▲ 상승 매장</div><div style="font-size:22px;font-weight:800;color:#f87171;">${info.stores.filter(s=>s.rate>0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 점포</span></div></div>
+        <div style="flex:1;min-width:150px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#93c5fd;">▼ 하락 매장</div><div style="font-size:22px;font-weight:800;color:#60a5fa;">${info.stores.filter(s=>s.rate<0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 매장</span></div></div>
+        <div style="flex:1;min-width:150px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#fca5a5;">▲ 상승 매장</div><div style="font-size:22px;font-weight:800;color:#f87171;">${info.stores.filter(s=>s.rate>0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 매장</span></div></div>
       </div>
       <table><thead><tr><th style="width:120px;">담당자</th><th style="width:150px;">오늘 확인 완료</th><th style="width:110px;">매장 확인</th><th>변동 매장 (초록 = 확인함)</th></tr></thead><tbody>${rows}</tbody></table>`;
   };
