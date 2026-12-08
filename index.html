@@ -20309,7 +20309,8 @@ document.addEventListener('keydown', function(ev){
 // 체크 저장: SPIKE_API_URL(구글 Apps Script 웹앱). 연결 전에는 이 PC(브라우저)에만 저장.
 (function(){
   const SPIKE_URL = 'https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/daily-spike.json';
-  const SPIKE_API_URL = 'PASTE_YOUR_SPIKE_APPS_SCRIPT_URL';
+  const SPIKE_API_URL = 'https://script.google.com/macros/s/AKfycbwJ6sM27J5cE2cXXaQdl4SnbUZW3XYQkkcs6hTc9K_AQsFRO7WmruisTLqqUpFPnDamgA/exec';
+  const fmtAt = v => { const d = new Date(v); if (isNaN(d)) return String(v||''); const k = new Date(d.getTime() + 9*3600e3); return `${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; };
   const apiOn = () => SPIKE_API_URL && SPIKE_API_URL.indexOf('PASTE_YOUR') === -1;
   const MANAGERS = ['김태환 과장', '강동우 사원', '신아름 주임', '이중섭 대리', '이현민 주임', '임도형 과장'];
   const fmt = n => Math.round(Number(n)||0).toLocaleString('ko-KR');
@@ -20335,8 +20336,8 @@ document.addEventListener('keydown', function(ev){
       const r = await fetch(`${SPIKE_API_URL}?action=list&from=${from}&to=${to}`);
       const j = await r.json();
       const st = {}, dl = {};
-      (j.store || []).forEach(x => { if(String(x.checked) === 'true' || x.checked === true) st[`${x.date}|${x.manager}|${x.store}`] = { at: x.at }; });
-      (j.daily || []).forEach(x => { if(String(x.done) === 'true' || x.done === true) dl[`${x.date}|${x.manager}`] = { at: x.at }; });
+      (j.store || []).forEach(x => { if(String(x.checked) === 'true' || x.checked === true) st[`${x.date}|${x.manager}|${x.store}`] = { at: fmtAt(x.at) }; });
+      (j.daily || []).forEach(x => { if(String(x.done) === 'true' || x.done === true) dl[`${x.date}|${x.manager}`] = { at: fmtAt(x.at) }; });
       CHECKS = { store: st, daily: dl };
     }catch(e){ CHECKS = lsGet(); }
   }
