@@ -933,6 +933,9 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-rate{font-weight:800;white-space:nowrap;min-width:58px;text-align:right;}
 .spk-up{color:#f87171;} .spk-down{color:#60a5fa;}
 .spk-dlv{color:#fbbf24;font-weight:600;}
+.spk-allbar{order:-1;flex:0 0 100%;display:flex;justify-content:center;}
+.spk-allbar button{font-size:13px;font-weight:700;padding:9px 18px;border-radius:999px;border:1px solid #f87171;background:#2a1418;color:#fecaca;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+.spk-allbar button:hover{background:#3f1a20;}
 .spk-empty{font-size:12.5px;color:#86efac;text-align:center;padding:16px 0;}
 .spk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}
 .spk-prog{font-size:11.5px;color:#9fc1de;}
@@ -20396,6 +20399,15 @@ document.addEventListener('keydown', function(ev){
     hideThisWeek(mgr, true);
     const card = el.closest('.spk-card'); card.style.display = 'none'; if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
   };
+  // 전체 알림 이번 주 끄기 (알림창 맨 위 버튼)
+  window.__spkHideAllWeek = function(){
+    const ok = confirm(`⚠ 매출 변동 알림창 6개를 이번 주(일요일까지) 이 PC에서 모두 띄우지 않을까요?\n\n· 끄려면 [확인]\n· 잘못 눌렀으면 [취소]\n\n다음 주 월요일에는 다시 자동으로 떠요.\n그 전에 다시 보려면 상단 '✅ 매출 변동 확인 현황' → '🔔 알림창 다시 열기'를 누르세요.`);
+    if(!ok) return;
+    try{ localStorage.setItem(HIDE_KEY, JSON.stringify({ week: weekKey(), managers: MANAGERS.slice() })); }catch(e){}
+    document.querySelectorAll('#spikeCards .spk-card').forEach(c => c.style.display = 'none');
+    const bar = document.querySelector('#spikeCards .spk-allbar'); if(bar) bar.style.display = 'none';
+    if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
+  };
   // 숨긴 알림창 되돌리기 (확인 현황 화면의 버튼)
   window.__spkUnhideAll = function(){
     const set = hiddenSet();
@@ -20420,7 +20432,7 @@ document.addEventListener('keydown', function(ev){
       const hide = hiddenSet();
       const show = MANAGERS.filter(m => !hide.has(m));
       if(!show.length) return; // 이번 주 모두 숨김
-      document.getElementById('spikeCards').innerHTML = show.map(m => cardHtml(m, day, info)).join('');
+      document.getElementById('spikeCards').innerHTML = `<div class="spk-allbar"><button onclick="window.__spkHideAllWeek()">🔕 이번 주 매출 변동 알림 전체 끄기</button></div>` + show.map(m => cardHtml(m, day, info)).join('');
       if(window.openNoticeOverlay) window.openNoticeOverlay();
     }catch(e){ /* 조용히 무시 */ }
   }
