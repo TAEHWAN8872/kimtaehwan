@@ -954,6 +954,9 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-chips{display:flex;flex-wrap:wrap;gap:4px;}
 .spk-chips span{font-size:11px;padding:2px 7px;border-radius:5px;background:#13263a;border:1px solid #1e3347;}
 .spk-chips span.c{background:#14532d;border-color:#166534;color:#bbf7d0;}
+.spk-hide{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;font-size:11.5px;color:#9fc1de;margin-top:8px;cursor:pointer;white-space:nowrap;}
+.spk-hide input{width:14px;height:14px;accent-color:#94a3b8;cursor:pointer;}
+.spk-hide span{flex-basis:100%;padding-left:20px;color:#5f7d95;font-size:10.5px;white-space:normal;}
 </style>
 </head>
 <body>
@@ -20314,6 +20317,11 @@ document.addEventListener('keydown', function(ev){
   const labY = y => `${y.slice(2,4)}/${+y.slice(4,6)}/${+y.slice(6,8)}(${wd(y)})`;
   const kst = (n) => { const d = new Date(Date.now() + 9*3600*1000 + n*86400000); return d.toISOString().slice(0,10).replace(/-/g,''); };
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // '이번 주 다시 보지 않기' — 이 PC에서 그 담당자 알림창을 이번 주(월~일) 동안 숨김
+  const weekKey = () => { const d = new Date(Date.now() + 9*3600*1000); const wdn = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - wdn); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  const HIDE_KEY = 'spike_hide_week_v1';
+  const hiddenSet = () => { try { const o = JSON.parse(localStorage.getItem(HIDE_KEY) || '{}'); return o.week === weekKey() ? new Set(o.managers || []) : new Set(); } catch(e){ return new Set(); } };
+  const hideThisWeek = (mgr, on) => { try { const set = hiddenSet(); on ? set.add(mgr) : set.delete(mgr); localStorage.setItem(HIDE_KEY, JSON.stringify({ week: weekKey(), managers: [...set] })); } catch(e){} };
   let DATA = null, CHECKS = { store: {}, daily: {} }; // store[date|manager|name] = {at}, daily[date|manager] = {at}
 
   // ── 저장소 (Apps Script 또는 이 PC) ──
@@ -20361,6 +20369,7 @@ document.addEventListener('keydown', function(ev){
       <ul class="spk-list">${items}</ul>
       <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
         <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ')' : '오늘 확인 완료'}</button></div>
+      <label class="spk-hide"><input type="checkbox" onchange="window.__spkHideWeek(this, '${esc(mgr)}')"> 이번 주 다시 보지 않기 <span>내 담당이 아니면 체크하세요 · 이 PC에서 이번 일요일까지 안 떠요</span></label>
       ${apiOn() ? '' : '<div class="spk-local">※ 서버 연결 전이라 체크가 이 PC에만 저장돼요</div>'}
     </div>`;
   }
@@ -20377,6 +20386,10 @@ document.addEventListener('keydown', function(ev){
     await saveCheck('daily', { date: day, manager: mgr });
     btn.classList.add('on'); btn.textContent = '✅ 오늘 확인 완료';
   };
+  window.__spkHideWeek = function(el, mgr){
+    hideThisWeek(mgr, el.checked);
+    if(el.checked){ const card = el.closest('.spk-card'); card.style.display = 'none'; if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay(); }
+  };
   window.__spkClose = function(btn){
     btn.closest('.spk-card').style.display = 'none'; // 나머지 알림창은 자동으로 가운데 정렬
     if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
@@ -20389,7 +20402,10 @@ document.addEventListener('keydown', function(ev){
       const day = kst(-1); // 화면을 켠 날의 '어제' 매출
       const info = DATA.days && DATA.days[day]; if(!info) return;
       await loadChecks(day, day);
-      document.getElementById('spikeCards').innerHTML = MANAGERS.map(m => cardHtml(m, day, info)).join('');
+      const hide = hiddenSet();
+      const show = MANAGERS.filter(m => !hide.has(m));
+      if(!show.length) return; // 이번 주 모두 숨김
+      document.getElementById('spikeCards').innerHTML = show.map(m => cardHtml(m, day, info)).join('');
       if(window.openNoticeOverlay) window.openNoticeOverlay();
     }catch(e){ /* 조용히 무시 */ }
   }
