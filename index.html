@@ -20584,7 +20584,11 @@ document.addEventListener('keydown', function(ev){
       const r = await fetch(`${SPIKE_URL}?_=${Date.now()}`); if(!r.ok) return;
       DATA = await r.json();
       const day = kst(-1); // 화면을 켠 날의 '어제' 매출
-      const info = DATA.days && DATA.days[day]; if(!info) return;
+      const info = DATA.days && DATA.days[day];
+      if(!info){ // 어제 매출이 아직 반영 전 → 10분마다 다시 확인해서 들어오면 바로 띄움
+        clearTimeout(window.__spkRetry); window.__spkRetry = setTimeout(() => init(), 10*60*1000);
+        return;
+      }
       await loadChecks(day, day);
       const hide = hiddenSet();
       const show = MANAGERS.filter(m => !hide.has(m));
@@ -20597,13 +20601,16 @@ document.addEventListener('keydown', function(ev){
   // ── 확인 현황 (관리자) ──
   window.openSpikeStatus = async function(){
     document.getElementById('spkStatusOv').classList.add('open');
-    if(!DATA){ try{ DATA = await (await fetch(`${SPIKE_URL}?_=${Date.now()}`)).json(); }catch(e){ document.getElementById('spkStatusBody').textContent = '데이터를 불러오지 못했어요.'; return; } }
+    try{ DATA = await (await fetch(`${SPIKE_URL}?_=${Date.now()}`)).json(); }catch(e){ if(!DATA){ document.getElementById('spkStatusBody').textContent = '데이터를 불러오지 못했어요.'; return; } } // 열 때마다 최신 데이터
     const days = Object.keys(DATA.days || {}).sort().reverse();
     const sel = document.getElementById('spkStatusDate');
     const nextDay = d => { const x = new Date(Date.UTC(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8)+1)); return x.toISOString().slice(0,10).replace(/-/g,''); };
     sel.innerHTML = days.map(d => `<option value="${d}">${lab(d)} 매출 · ${lab(nextDay(d))} 알림</option>`).join('');
     await loadChecks(days[days.length-1], days[0]);
-    document.getElementById('spkStatusNote').textContent = apiOn() ? '' : '※ 서버 연결 전: 이 PC에서 체크한 내용만 보여요';
+    const want = kst(-1);
+    document.getElementById('spkStatusNote').innerHTML = (days[0] && days[0] < want)
+      ? `<span style="color:#fbbf24;">⏳ ${lab(want)} 매출은 아직 반영 전이에요. 매출 동기화(노트북 서버)가 돌면 자동으로 추가돼요. 지금은 가장 최근 ${lab(days[0])} 매출을 보여드려요.</span>`
+      : (apiOn() ? '' : '※ 서버 연결 전: 이 PC에서 체크한 내용만 보여요');
     document.getElementById('spkUnhideBtn').textContent = window.__spkHiddenLabel();
     window.renderSpikeStatus();
   };
