@@ -182,13 +182,15 @@ pres.addSection({ title: '매출 구성' });
 
 // ═════════ 4p~. 지역별 매장 상세 (담당자) ═════════
 pres.addSection({ title: '지역별 매장 상세' });
-{
+// MM: 담당자 데이터(금주 또는 누적), opt.tag: 제목 뒤 표시, opt.cur: '금주'/'누적', opt.period: 기간 안내
+function detailPages(MM, opt) {
+  const CUR = opt.cur;
   const MAXROWS = 17; // 한 장에 들어가는 데이터 행 수 (넘치면 다음 장으로 이어짐)
-  const hdr3 = [th('지역'), th('매장'), th('영업일'), th('전년 동기간'), th('금주 매출'), th('배달 매출'), th('금주\n(배달 제외)'), th('증감액\n(배달 제외)'), th('전년 대비\n(배달 제외)'), th(`${W.month}월 목표\n(5%↑)`), th('진척률')];
+  const hdr3 = [th('지역'), th('매장'), th('영업일'), th('전년 동기간'), th(`${CUR} 매출`), th('배달 매출'), th(`${CUR}\n(배달 제외)`), th('증감액\n(배달 제외)'), th('전년 대비\n(배달 제외)'), th(`${W.month}월 목표\n(5%↑)`), th('진척률')];
   const UP_FILL = 'FCE4E2', DOWN_FILL = 'DCE8F8'; // 전년 대비 +15% 이상 / -5% 이하 줄 색
   const rows = [];
-  M.regions.forEach(rg => {
-    const list = M.stores.filter(x => x.region === rg.region);
+  MM.regions.forEach(rg => {
+    const list = MM.stores.filter(x => x.region === rg.region);
     list.forEach((x, i) => rows.push({ kind: 'store', rg: rg.region, first: i === 0, x }));
     rows.push({ kind: 'sub', rg: rg.region, x: rg, n: list.length });
   });
@@ -197,8 +199,8 @@ pres.addSection({ title: '지역별 매장 상세' });
   if (cur.length) pages.push(cur);
   pages.forEach((pg, pi) => {
     const s = pres.addSlide({ masterName: 'REPORT', sectionTitle: '지역별 매장 상세' });
-    s.addText([{ text: `주간업무보고 04 │ 지역별 매장 상세  ` }, { text: managerName + (pages.length > 1 ? ` (${pi + 1}/${pages.length})` : ''), options: { color: HEX.brown } }], { placeholder: 'title' });
-    s.addText(periodTxt, { placeholder: 'period' });
+    s.addText([{ text: `주간업무보고 04 │ 지역별 매장 상세${opt.tag ? ' (' + opt.tag + ')' : ''}  ` }, { text: managerName + (pages.length > 1 ? ` (${pi + 1}/${pages.length})` : ''), options: { color: HEX.brown } }], { placeholder: 'title' });
+    s.addText(opt.period, { placeholder: 'period' });
     // 같은 지역 줄은 지역 칸을 세로로 병합 (매장 줄 + 소계 줄)
     const spanAt = {};
     pg.forEach((r, i) => { if (i === 0 || pg[i - 1].rg !== r.rg) { let n = 0; for (let j = i; j < pg.length && pg[j].rg === r.rg; j++) n++; spanAt[i] = n; } });
@@ -206,14 +208,14 @@ pres.addSection({ title: '지역별 매장 상세' });
       const regionCell = spanAt[i] ? [td(r.rg, { align: 'center', valign: 'middle', bold: true, rowspan: spanAt[i], fill: { color: 'FFFFFF' } })] : [];
       if (r.kind === 'sub') {
         const o = { fill: { color: HEX.ice }, bold: true };
-        const del = M.stores.filter(x => x.region === r.rg).reduce((a, x) => a + (x.delivery || 0), 0);
+        const del = MM.stores.filter(x => x.region === r.rg).reduce((a, x) => a + (x.delivery || 0), 0);
         return [...regionCell, td(`소계 (${r.n}개 · 매장당 평균 ${won(r.x.avg)})`, Object.assign({ align: 'left' }, o)), td('', o),
           td(won(r.x.prev), o), td(won(r.x.cur), o), td(won(del), o), td(won(r.x.cur - del), o),
           (() => { const nd = r.x.cur - del - r.x.prev, nr = r.x.prev ? nd / r.x.prev * 100 : null;
             return [td(`${nd >= 0 ? '+' : ''}${won(nd)}`, Object.assign({}, o, { color: pcol(nr) })), td(pct(nr), Object.assign({}, o, { color: pcol(nr) }))]; })(),
           td(won(r.x.target), o), td(`${(r.x.progress || 0).toFixed(0)}%`, Object.assign({ align: 'center' }, o))].flat();
       }
-      // 증감액·전년 대비는 '금주(배달 제외)' 기준
+      // 증감액·전년 대비는 '금주/누적(배달 제외)' 기준
       const x = r.x, net = x.cur - (x.delivery || 0), diff = net - x.prev, prog = x.target ? x.cur / x.target * 100 : null;
       const nrate = x.prev ? diff / x.prev * 100 : null;
       const hl = nrate != null ? (nrate >= 15 ? UP_FILL : (nrate <= -5 ? DOWN_FILL : null)) : null;
@@ -232,8 +234,15 @@ pres.addSection({ title: '지역별 매장 상세' });
       s.addShape(pres.shapes.RECTANGLE, { x: lx, y: 0.97, w: 0.22, h: 0.2, fill: { color: col }, line: { color: HEX.line, width: 0.5 }, objectName: '범례 색 ' + (i + 1) });
       s.addText(txt, { x: lx + 0.28, y: 0.94, w: 1.4, h: 0.26, fontSize: 9.5, color: HEX.text, margin: 0, valign: 'middle', isTextBox: true, objectName: '범례 ' + (i + 1) });
     });
-    s.addNotes('지역은 금주 매출 높은 순, 지역 안의 매장도 금주 매출 높은 순. 신규 = 전년 동기간 매출이 없던 매장. 진척률 = 금주 매출 ÷ 당월 목표(전년 같은 달 × 105%).');
+    s.addNotes(`지역은 ${CUR} 매출 높은 순, 지역 안의 매장도 ${CUR} 매출 높은 순. 신규 = 전년 동기간 매출이 없던 매장. 진척률 = ${CUR} 매출 ÷ 당월 목표(전년 같은 달 × 105%)` + (CUR === '누적' ? ' — 주차가 쌓이면 100%를 넘을 수 있음.' : '.'));
   });
+}
+detailPages(M, { cur: '금주', tag: '', period: periodTxt });
+// 2주차부터: 월 누적(1+2주차, 1+2+3주차 …) 상세를 이어서 붙임
+if (D.cum && D.cum.managers[managerName]) {
+  const CU = D.cum;
+  detailPages(CU.managers[managerName], { cur: '누적', tag: CU.label,
+    period: `누적(${CU.label.replace(' 누적', '')}) : ${md(CU.start)} ~ ${md(CU.end)}  ·  전년 동기간 : ${md(CU.prevStart)} ~ ${md(CU.prevEnd)}  ·  단위 : 원` });
 }
 
 // ═════════ 5p~. 로드 매출 하락 원인 분석 (4p에서 파랑 표시된 매장) ═════════

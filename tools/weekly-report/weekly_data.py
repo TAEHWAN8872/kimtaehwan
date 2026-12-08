@@ -3,6 +3,7 @@
 - 주차: 월~일 7일 (시작일 = 월요일)
 - 전년 동기간: 52주 전 같은 요일 7일 (예: 2026-11-30~12-06 → 2025-12-01~12-07)
 - 당월: 주의 마지막 날(일요일)이 속한 달. 당월 목표 = 전년 같은 달 매출 × 1.05
+- 월 누적(2주차~): 당월 1주차 월요일 ~ 이번 주 일요일, 전년도 52주 전 같은 기간 → res['cum']
 - 매출: 정산 매출(SA_AMT_TTL), 정산 0원은 실시간 주문 합계로 채운 값(SRC:'RT') 포함
 """
 import json, sys, re, datetime as dt
@@ -44,16 +45,19 @@ def mix(code,a,b):
             if k=='gift': o['giftQty']+=q; o['topGift'][r[1]]=o['topGift'].get(r[1],0)+q
             if catmap.get(r[1])=='호두과자' or re.match(r'^20개입|^NEW|호두과자$',r[1]): o['walnutQty']+=q; o['walnutAmt']+=amt
     return o
-stores=[]
-for code,s in live['STORES'].items():
-    if not s or s.get('error'): continue
-    k=norm(s.get('name')); b=info.get(k)
-    cur,cd=wk(s,start,end); prev,pd=wk(s,pstart,pend)
-    mc=mix(code,start,end); mp=mix(code,pstart,pend)
-    if not b and not cur and not prev: continue
-    stores.append(dict(name=(b['name'] if b else s.get('name')), manager=(b['manager'] if b else '(폐점·미배정)'),
-        region=(b['region'] if b else '기타'), cur=cur, curDays=cd, prev=prev, prevDays=pd,
-        prevMonth=(m25.get(k,[0]*12)[mon] if b else 0), active26=bool(b), mixCur=mc, mixPrev=mp))
+def build_stores(a,b,pa,pb):
+    out=[]
+    for code,s in live['STORES'].items():
+        if not s or s.get('error'): continue
+        k=norm(s.get('name')); bi=info.get(k)
+        cur,cd=wk(s,a,b); prev,pd=wk(s,pa,pb)
+        mc=mix(code,a,b); mp=mix(code,pa,pb)
+        if not bi and not cur and not prev: continue
+        out.append(dict(name=(bi['name'] if bi else s.get('name')), manager=(bi['manager'] if bi else '(폐점·미배정)'),
+            region=(bi['region'] if bi else '기타'), cur=cur, curDays=cd, prev=prev, prevDays=pd,
+            prevMonth=(m25.get(k,[0]*12)[mon] if bi else 0), active26=bool(bi), mixCur=mc, mixPrev=mp))
+    return out
+stores=build_stores(start,end,pstart,pend)
 def agg(rows):
     cur=sum(r['cur'] for r in rows); prev=sum(r['prev'] for r in rows)
     n26=sum(1 for r in rows if r['cur']>0); n25=sum(1 for r in rows if r['prev']>0)
@@ -70,15 +74,28 @@ def regions(rows):
     for rg in sorted({r['region'] for r in rows}):
         a=agg([r for r in rows if r['region']==rg]); a['region']=rg; out.append(a)
     return sorted(out,key=lambda x:-x['cur'])
+wno=((end.day-1)//7)+1  # 당월 몇 주차인지 (일요일 기준)
+cstart=start-dt.timedelta(7*(wno-1)); cpstart=cstart-dt.timedelta(364)  # 당월 1주차 월요일부터 누적
+def managers_of(rows_all):
+    out={}
+    for m in sorted({r['manager'] for r in rows_all if r['active26']}):
+        rows=[r for r in rows_all if r['manager']==m]
+        a=agg(rows); a['regions']=regions(rows)
+        a['stores']=sorted([dict(name=r['name'],region=r['region'],cur=r['cur'],prev=r['prev'],days=r['curDays'],prevDays=r['prevDays'],delivery=r['mixCur']['delivery'],mc={k:v for k,v in r['mixCur'].items()},mp={k:v for k,v in r['mixPrev'].items()},target=round(r['prevMonth']*1.05),rate=(r['cur']-r['prev'])/r['prev']*100 if r['prev'] else None) for r in rows],key=lambda x:-x['cur'])
+        out[m]=a
+    return out
 res=dict(week=dict(start=str(start),end=str(end),prevStart=str(pstart),prevEnd=str(pend),month=end.month,
-          label=f"{end.month}월 {((end.day-1)//7)+1}주차"),
+          label=f"{end.month}월 {wno}주차", weekNo=wno),
          total=agg([r for r in stores]), regions=regions([r for r in stores if r['active26']]),
-         managers={})
-for m in sorted({r['manager'] for r in stores if r['active26']}):
-    rows=[r for r in stores if r['manager']==m]
-    a=agg(rows); a['regions']=regions(rows)
-    a['stores']=sorted([dict(name=r['name'],region=r['region'],cur=r['cur'],prev=r['prev'],days=r['curDays'],prevDays=r['prevDays'],delivery=r['mixCur']['delivery'],mc={k:v for k,v in r['mixCur'].items()},mp={k:v for k,v in r['mixPrev'].items()},target=round(r['prevMonth']*1.05),rate=(r['cur']-r['prev'])/r['prev']*100 if r['prev'] else None) for r in rows],key=lambda x:-x['cur'])
-    res['managers'][m]=a
+         managers=managers_of(stores))
+# 월 누적 (2주차부터): 1+2주차, 1+2+3주차 ... — 4p 지역별 매장 상세 뒤에 누적 표를 붙이는 데 씀
+if wno>1:
+    cs=build_stores(cstart,end,cpstart,pend)
+    res['cum']=dict(start=str(cstart),end=str(end),prevStart=str(cpstart),prevEnd=str(pend),weeks=wno,
+        label='+'.join(str(i) for i in range(1,wno+1))+'주차 누적', managers=managers_of(cs))
 json.dump(res,open(os.environ.get('OUT', f'weekly_{start}.json'),'w'),ensure_ascii=False,indent=1)
 t=res['total']; print(res['week']); print({k:t[k] for k in ('cur','prev','rate','n26','n25','avg','target','progress')}, t['newStores'][:10])
 for m,a in res['managers'].items(): print(m,a['n26'],a['cur'],a['target'],round(a['progress'] or 0,1),round(a['rate'] or 0,1),a['newStores'])
+if 'cum' in res:
+    print(res['cum']['label'],res['cum']['start'],'~',res['cum']['end'])
+    for m,a in res['cum']['managers'].items(): print(' 누적',m,a['cur'],round(a['progress'] or 0,1),round(a['rate'] or 0,1))
