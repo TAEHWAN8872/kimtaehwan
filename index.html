@@ -940,7 +940,8 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}
 .spk-prog{font-size:11.5px;color:#9fc1de;}
 .spk-daily{font-size:12px;font-weight:700;padding:7px 12px;border-radius:8px;border:1px solid #4ade80;background:transparent;color:#4ade80;cursor:pointer;}
-.spk-daily.on{background:#14532d;color:#bbf7d0;border-color:#22c55e;cursor:default;}
+.spk-daily.on{background:#14532d;color:#bbf7d0;border-color:#22c55e;cursor:pointer;}
+.spk-daily:disabled{opacity:.6;cursor:wait;}
 .spk-local{font-size:10px;color:#f0a04a;margin-top:4px;}
 /* 확인 현황 화면 */
 .spk-status-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:5100;align-items:center;justify-content:center;padding:16px;}
@@ -20481,7 +20482,7 @@ document.addEventListener('keydown', function(ev){
   async function saveCheck(kind, rec){
     const now = new Date().toLocaleString('ko-KR');
     if(kind === 'store'){ const k = `${rec.date}|${rec.manager}|${rec.store}`; if(rec.checked) CHECKS.store[k] = { at: now }; else delete CHECKS.store[k]; }
-    else { CHECKS.daily[`${rec.date}|${rec.manager}`] = { at: now }; }
+    else { const k = `${rec.date}|${rec.manager}`; if(rec.done === false) delete CHECKS.daily[k]; else CHECKS.daily[k] = { at: now }; }
     if(!apiOn()){ lsSet(CHECKS); return; }
     try{
       await fetch(SPIKE_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({ action: kind }, rec)) });
@@ -20507,7 +20508,7 @@ document.addEventListener('keydown', function(ev){
       <div class="spk-sub">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate)} · ±${DATA.threshold||20}% 이상</div>
       <ul class="spk-list">${items}</ul>
       <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
-        <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ')' : '오늘 확인 완료'}</button></div>
+        <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ') · 누르면 취소' : '오늘 확인 완료'}</button></div>
       <label class="spk-hide"><input type="checkbox" onchange="window.__spkHideWeek(this, '${esc(mgr)}')"> 이번 주 다시 보지 않기</label>
       ${apiOn() ? '' : '<div class="spk-local">※ 서버 연결 전이라 체크가 이 PC에만 저장돼요</div>'}
     </div>`;
@@ -20519,11 +20520,20 @@ document.addEventListener('keydown', function(ev){
     card.querySelector('[data-prog]').textContent = `확인 ${n} / ${all.length}`;
   };
   window.__spkDaily = async function(btn, day, mgr){
-    if(btn.classList.contains('on')) return;
+    // 체크박스처럼 누를 때마다 완료 ↔ 해제 (마지막 상태가 저장됨)
+    if(btn.classList.contains('on')){
+      if(!confirm(`[${mgr}] 오늘 확인 완료를 취소할까요?\n\n취소하면 관리자 화면에 다시 '미확인'으로 보여요.`)) return;
+      btn.disabled = true;
+      await saveCheck('daily', { date: day, manager: mgr, done: false });
+      btn.disabled = false; btn.classList.remove('on'); btn.textContent = '오늘 확인 완료';
+      return;
+    }
     const card = btn.closest('.spk-card'); const all = card.querySelectorAll('.spk-list input'); const left = Array.from(all).filter(x => !x.checked).length;
     if(left && !confirm(`아직 확인 안 한 매장이 ${left}곳 있어요. 그래도 오늘 확인 완료로 할까요?`)) return;
-    await saveCheck('daily', { date: day, manager: mgr });
-    btn.classList.add('on'); btn.textContent = '✅ 오늘 확인 완료';
+    btn.disabled = true;
+    await saveCheck('daily', { date: day, manager: mgr, done: true });
+    const t = new Date(); btn.disabled = false;
+    btn.classList.add('on'); btn.textContent = `✅ 오늘 확인 완료 (${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}) · 누르면 취소`;
   };
   window.__spkHideWeek = function(el, mgr){
     if(!el.checked) return;
