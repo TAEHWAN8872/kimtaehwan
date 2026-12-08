@@ -32,6 +32,11 @@ const pcol = v => (v == null ? HEX.gray : v >= 0 ? HEX.red : '2F6FD0'); // 국�
 const md = s => { const d = new Date(s); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`; };
 const W = D.week;
 const periodTxt = `금주(${W.label}) : ${md(W.start)} ~ ${md(W.end)}  ·  전년 동기간 : ${md(W.prevStart)} ~ ${md(W.prevEnd)}  ·  단위 : 원`;
+// 1~2p(전체·담당자 매출 현황)는 월 누적 기준. 1주차는 누적 = 금주라 금주 데이터 그대로
+const CUM = D.cum && D.cum.managers[managerName] ? D.cum : null;
+const cumPeriodTxt = CUM ? `누적(${CUM.label.replace(' 누적', '')}) : ${md(CUM.start)} ~ ${md(CUM.end)}  ·  전년 동기간 : ${md(CUM.prevStart)} ~ ${md(CUM.prevEnd)}  ·  단위 : 원` : periodTxt;
+const P12 = CUM ? { T: CUM.total, R: CUM.regions, M: CUM.managers[managerName], cur: '누적', label: CUM.label, period: cumPeriodTxt }
+               : { T: D.total, R: D.regions, M: M, cur: '금주', label: W.label, period: periodTxt };
 
 // ── 레이아웃: 제목 + 기간 안내 + 바닥글 ──
 pres.defineSlideMaster({
@@ -61,61 +66,62 @@ const td = (t, o = {}) => ({ text: String(t), options: Object.assign({ align: 'r
 pres.addSection({ title: '전체 매출 현황' });
 const s1 = pres.addSlide({ masterName: 'REPORT', sectionTitle: '전체 매출 현황' });
 s1.addText(`주간업무보고 01 │ 전체 매출 현황`, { placeholder: 'title' });
-s1.addText(periodTxt, { placeholder: 'period' });
-const T = D.total;
+s1.addText(P12.period, { placeholder: 'period' });
+const T = P12.T;
 const cw = 2.92, gap = 0.22, ky = 1.4, kh = 1.55;
-kpi(s1, 0.5, ky, cw, kh, `${W.label} 총매출`, eok(T.cur), `${won(T.cur)}원 · ${T.n26}개 매장`, null, '총매출', 22);
+kpi(s1, 0.5, ky, cw, kh, `${P12.label} 총매출`, eok(T.cur), `${won(T.cur)}원 · ${T.n26}개 매장`, null, '총매출', 22);
 kpi(s1, 0.5 + (cw + gap), ky, cw, kh, '매장당 평균 매출', eok(T.avg), `전년 동기 ${eok(T.avgPrev)}원 (${T.n25}개 매장)`, null, '매장당평균', 22);
 kpi(s1, 0.5 + (cw + gap) * 2, ky, cw, kh, '전년 동기간 대비', pct(T.rate), `${T.diff >= 0 ? '+' : ''}${won(T.diff)}원 · 전년 ${eok(T.prev)}원`, pcol(T.rate), '전년대비', 22);
 kpi(s1, 0.5 + (cw + gap) * 3, ky, cw, kh, `${W.month}월 목표 진척률`, `${(T.progress||0).toFixed(1)}%`, `목표 ${eok(T.target)}원\n(전년 ${W.month}월 매출 × 105%)`, null, '진척률', 22);
 
 section(s1, 0.5, 3.18, 6, 'Ⅰ. 지역별 매출', '지역별 제목');
-const R = D.regions;
+const R = P12.R;
 const half = Math.ceil(R.length / 2);
-const regHead = [th('지역'), th('매장 수'), th('금주 매출'), th('매장당 평균'), th('전년 대비')];
+const regHead = [th('지역'), th('매장 수'), th(`${P12.cur} 매출`), th('매장당 평균'), th('전년 대비')];
 const regRow = r => [td(r.region, { align: 'center', bold: true }), td(`${r.n26}개`, { align: 'center' }), td(won(r.cur)), td(won(r.avg)), td(pct(r.rate), { color: pcol(r.rate), bold: true })];
 const tOpt = { w: 6.0, fontSize: 11, color: HEX.text, border: { type: 'solid', pt: 0.5, color: HEX.line }, colW: [0.9, 0.85, 1.6, 1.45, 1.2], rowH: 0.36, valign: 'middle', margin: [0, 0.08, 0, 0.08] };
 s1.addTable([regHead, ...R.slice(0, half).map(regRow)], Object.assign({ x: 0.5, y: 3.58, objectName: '지역별 표 1' }, tOpt));
 s1.addTable([regHead, ...R.slice(half).map(regRow)], Object.assign({ x: 6.83, y: 3.58, objectName: '지역별 표 2' }, tOpt));
-s1.addNotes('매출 = 정산 매출 기준, 포스 마감이 안 된 매장·날짜는 실시간 주문 합계로 채움. 지역 순서는 금주 매출 높은 순.');
+s1.addNotes(`매출 = 정산 매출 기준, 포스 마감이 안 된 매장·날짜는 실시간 주문 합계로 채움. 지역 순서는 ${P12.cur} 매출 높은 순.`);
 
 // ═════════ 2p. 담당자 매출 현황 ═════════
 pres.addSection({ title: '담당자 매출 현황' });
 const s2 = pres.addSlide({ masterName: 'REPORT', sectionTitle: '담당자 매출 현황' });
 s2.addText([{ text: '주간업무보고 02 │ 담당자 매출 현황  ' }, { text: managerName, options: { color: HEX.brown } }], { placeholder: 'title' });
-s2.addText(periodTxt, { placeholder: 'period' });
+s2.addText(P12.period, { placeholder: 'period' });
 const kw = 2.3, kg = 0.18;
-const storeDelta = M.n26 - M.n25;
-kpi(s2, 0.5, ky, kw, kh, '담당 매장 수', `${M.n26}개`, `전년 동기 ${M.n25}개`, null, '매장수', 19);
-kpi(s2, 0.5 + (kw + kg), ky, kw, kh, `${W.month}월 목표 매출`, eok(M.target), `전년 ${W.month}월 × 105%`, null, '목표', 19);
-kpi(s2, 0.5 + (kw + kg) * 2, ky, kw, kh, `${W.label} 매출`, eok(M.cur), `${won(M.cur)}원`, null, '금주매출', 19);
-kpi(s2, 0.5 + (kw + kg) * 3, ky, kw, kh, '목표 진척률', `${(M.progress||0).toFixed(1)}%`, '', null, '진척률', 19);
+const M2 = P12.M; // 담당자 데이터 (누적 기준)
+const storeDelta = M2.n26 - M2.n25;
+kpi(s2, 0.5, ky, kw, kh, '담당 매장 수', `${M2.n26}개`, `전년 동기 ${M2.n25}개`, null, '매장수', 19);
+kpi(s2, 0.5 + (kw + kg), ky, kw, kh, `${W.month}월 목표 매출`, eok(M2.target), `전년 ${W.month}월 × 105%`, null, '목표', 19);
+kpi(s2, 0.5 + (kw + kg) * 2, ky, kw, kh, `${P12.label} 매출`, eok(M2.cur), `${won(M2.cur)}원`, null, '금주매출', 19);
+kpi(s2, 0.5 + (kw + kg) * 3, ky, kw, kh, '목표 진척률', `${(M2.progress||0).toFixed(1)}%`, '', null, '진척률', 19);
 // 진척률 막대
 const px = 0.5 + (kw + kg) * 3 + 0.2, pw = kw - 0.4, py = ky + 1.1;
 s2.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: px, y: py, w: pw, h: 0.16, rectRadius: 0.08, fill: { color: 'D9DFEA' }, line: { color: 'D9DFEA', width: 0 }, objectName: '진척률 바탕' });
-s2.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: px, y: py, w: Math.max(0.16, pw * Math.min(1, (M.progress || 0) / 100)), h: 0.16, rectRadius: 0.08, fill: { color: HEX.brown }, line: { color: HEX.brown, width: 0 }, objectName: '진척률 막대' });
-kpi(s2, 0.5 + (kw + kg) * 4, ky, kw, kh, '전년 동기간 대비', pct(M.rate), `${M.diff >= 0 ? '+' : ''}${won(M.diff)}원\n전년 ${eok(M.prev)}원`, pcol(M.rate), '전년대비', 19);
+s2.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: px, y: py, w: Math.max(0.16, pw * Math.min(1, (M2.progress || 0) / 100)), h: 0.16, rectRadius: 0.08, fill: { color: HEX.brown }, line: { color: HEX.brown, width: 0 }, objectName: '진척률 막대' });
+kpi(s2, 0.5 + (kw + kg) * 4, ky, kw, kh, '전년 동기간 대비', pct(M2.rate), `${M2.diff >= 0 ? '+' : ''}${won(M2.diff)}원\n전년 ${eok(M2.prev)}원`, pcol(M2.rate), '전년대비', 19);
 
 // 전년 대비 매장 증감
 section(s2, 0.5, 3.18, 6, 'Ⅰ. 전년 대비 매장 증감', '매장증감 제목');
 const deltaTxt = [
   { text: `${storeDelta >= 0 ? '+' : ''}${storeDelta}개`, options: { bold: true, fontSize: 20, color: storeDelta >= 0 ? HEX.red : '2F6FD0', breakLine: true } },
-  { text: `신규 : ${M.newStores.length ? M.newStores.join(', ') : '없음'}`, options: { fontSize: 12, color: HEX.text, breakLine: true } },
-  { text: `미운영 : ${M.goneStores.length ? M.goneStores.join(', ') : '없음'}`, options: { fontSize: 12, color: HEX.text } },
+  { text: `신규 : ${M2.newStores.length ? M2.newStores.join(', ') : '없음'}`, options: { fontSize: 12, color: HEX.text, breakLine: true } },
+  { text: `미운영 : ${M2.goneStores.length ? M2.goneStores.join(', ') : '없음'}`, options: { fontSize: 12, color: HEX.text } },
 ];
-const tblH2 = 0.5 + 0.38 * (M.regions.length + 1);
+const tblH2 = 0.5 + 0.38 * (M2.regions.length + 1);
 s2.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.5, y: 3.58, w: 3.3, h: Math.max(1.6, tblH2), rectRadius: 0.08, fill: { color: HEX.ice }, line: { color: HEX.line, width: 0.75 }, objectName: '매장증감 카드' });
 s2.addText(deltaTxt, { x: 0.7, y: 3.75, w: 2.9, h: Math.max(1.3, tblH2 - 0.35), margin: 0, valign: 'top', paraSpaceAfter: 6, isTextBox: true, objectName: '매장증감 내용' });
 
 // 지역별 매장 평균 매출
 section(s2, 4.1, 3.18, 8, 'Ⅱ. 지역별 매장 평균 매출', '지역별 제목');
-const hdr2 = [th('지역'), th('매장 수\n25→26년'), th('전년 동기간'), th(`${W.month}월 목표 (5%↑)`), th('금주 매출'), th('진척률'), th('매장당 평균'), th('전년 대비')];
+const hdr2 = [th('지역'), th('매장 수\n25→26년'), th('전년 동기간'), th(`${W.month}월 목표 (5%↑)`), th(`${P12.cur} 매출`), th('진척률'), th('매장당 평균'), th('전년 대비')];
 const row2 = (r, bold) => [td(r.region, { align: 'center', bold: true }), td(`${r.n25} → ${r.n26}개`, { align: 'center' }), td(won(r.prev)), td(won(r.target)), td(won(r.cur), { bold }), td(`${(r.progress||0).toFixed(0)}%`, { align: 'center' }), td(won(r.avg)), td(pct(r.rate), { color: pcol(r.rate), bold: true })];
-const totalRow = row2(Object.assign({ region: '전체' }, M), true).map(c => { c.options.fill = { color: HEX.ice }; return c; });
-s2.addTable([hdr2, totalRow, ...M.regions.map(r => row2(r, false))], {
+const totalRow = row2(Object.assign({ region: '전체' }, M2), true).map(c => { c.options.fill = { color: HEX.ice }; return c; });
+s2.addTable([hdr2, totalRow, ...M2.regions.map(r => row2(r, false))], {
   x: 4.1, y: 3.58, w: 8.73, fontSize: 11, color: HEX.text, border: { type: 'solid', pt: 0.5, color: HEX.line },
   colW: [0.7, 1.25, 1.2, 1.3, 1.2, 0.78, 1.15, 1.15], rowH: 0.38, valign: 'middle', margin: [0, 0.06, 0, 0.06], objectName: '지역별 표' });
-s2.addNotes(`담당 매장 ${M.n26}개 · 진척률 = 금주 매출 ÷ ${W.month}월 목표(전년 ${W.month}월 매출×105%). 매장 증감 = 금주에 매출이 있는 매장 수 비교(전년 동기간 ${md(W.prevStart)}~${md(W.prevEnd)}).`);
+s2.addNotes(`담당 매장 ${M2.n26}개 · 진척률 = ${P12.cur} 매출 ÷ ${W.month}월 목표(전년 ${W.month}월 매출×105%). 매장 증감 = ${P12.cur} 기간에 매출이 있는 매장 수 비교. 주차가 쌓이면 진척률이 100%를 넘을 수 있음.`);
 
 // ═════════ 3p. 매출 구성 (로드·답례품·사이드·배달) ═════════
 pres.addSection({ title: '매출 구성' });

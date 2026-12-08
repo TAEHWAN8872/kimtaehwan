@@ -3,7 +3,7 @@
 - 주차: 월~일 7일 (시작일 = 월요일)
 - 전년 동기간: 52주 전 같은 요일 7일 (예: 2026-11-30~12-06 → 2025-12-01~12-07)
 - 당월: 주의 마지막 날(일요일)이 속한 달. 당월 목표 = 전년 같은 달 매출 × 1.05
-- 월 누적(2주차~): 당월 1주차 월요일 ~ 이번 주 일요일, 전년도 52주 전 같은 기간 → res['cum']
+- 월 누적(2주차~): 당월 1주차 월요일 ~ 이번 주 일요일, 전년도 52주 전 같은 기간 → res['cum'] (1~2p와 4p 뒤 누적 상세에 씀)
 - 매출: 정산 매출(SA_AMT_TTL), 정산 0원은 실시간 주문 합계로 채운 값(SRC:'RT') 포함
 """
 import json, sys, re, datetime as dt
@@ -92,7 +92,8 @@ res=dict(week=dict(start=str(start),end=str(end),prevStart=str(pstart),prevEnd=s
 if wno>1:
     cs=build_stores(cstart,end,cpstart,pend)
     res['cum']=dict(start=str(cstart),end=str(end),prevStart=str(cpstart),prevEnd=str(pend),weeks=wno,
-        label='+'.join(str(i) for i in range(1,wno+1))+'주차 누적', managers=managers_of(cs))
+        label='+'.join(str(i) for i in range(1,wno+1))+'주차 누적', managers=managers_of(cs),
+        total=agg(cs), regions=regions([r for r in cs if r['active26']]))  # 1~2p(전체·담당자 현황)는 누적 기준
 json.dump(res,open(os.environ.get('OUT', f'weekly_{start}.json'),'w'),ensure_ascii=False,indent=1)
 t=res['total']; print(res['week']); print({k:t[k] for k in ('cur','prev','rate','n26','n25','avg','target','progress')}, t['newStores'][:10])
 for m,a in res['managers'].items(): print(m,a['n26'],a['cur'],a['target'],round(a['progress'] or 0,1),round(a['rate'] or 0,1),a['newStores'])
