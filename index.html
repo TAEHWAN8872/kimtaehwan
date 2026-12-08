@@ -914,6 +914,46 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .rt-item{display:grid;grid-template-columns:150px 90px 1fr 150px;gap:10px;font-size:12.5px;color:#e5e7eb;padding:4px 0;border-top:1px solid rgba(251,191,36,0.15);}
 .rt-mgr{color:#9fb6cc;}.rt-days{color:#fde68a;}.rt-cnt{text-align:right;color:#cbd5e1;}
 @media (max-width:760px){.rt-item{grid-template-columns:1fr 1fr;}}
+
+/* ── 담당자별 일별 매출 변동 알림창 ── */
+.notice-stack .spk-card{flex:0 1 400px;max-height:44vh;overflow:hidden;display:flex;flex-direction:column;background:#111e2e;border:1px solid #3b82f6;border-radius:14px;padding:16px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+.spk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.spk-head h3{font-size:15px;color:#e0f0ff;margin:0;}
+.spk-head h3 span{color:#93c5fd;font-weight:800;}
+.spk-x{background:none;border:none;color:#6b8fa8;font-size:20px;line-height:1;cursor:pointer;padding:0 2px;}
+.spk-x:hover{color:#fff;}
+.spk-sub{font-size:11px;color:#6b8fa8;margin:3px 0 8px;}
+.spk-list{flex:1 1 auto;overflow-y:auto;margin:0;padding:0;list-style:none;}
+.spk-list li{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;font-size:12.5px;color:#c8dff0;background:#0d1b2a;border:0.5px solid #1e3347;border-radius:8px;padding:7px 10px;margin-bottom:5px;}
+.spk-list li.done{opacity:.55;}
+.spk-list li.done .spk-name{text-decoration:line-through;}
+.spk-list input{width:16px;height:16px;accent-color:#4ade80;cursor:pointer;}
+.spk-name{font-weight:700;color:#e0f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.spk-amt{font-size:11px;color:#8fb8dd;white-space:nowrap;text-align:right;}
+.spk-rate{font-weight:800;white-space:nowrap;min-width:58px;text-align:right;}
+.spk-up{color:#f87171;} .spk-down{color:#60a5fa;}
+.spk-empty{font-size:12.5px;color:#86efac;text-align:center;padding:16px 0;}
+.spk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;}
+.spk-prog{font-size:11.5px;color:#9fc1de;}
+.spk-daily{font-size:12px;font-weight:700;padding:7px 12px;border-radius:8px;border:1px solid #4ade80;background:transparent;color:#4ade80;cursor:pointer;}
+.spk-daily.on{background:#14532d;color:#bbf7d0;border-color:#22c55e;cursor:default;}
+.spk-local{font-size:10px;color:#f0a04a;margin-top:4px;}
+/* 확인 현황 화면 */
+.spk-status-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:5100;align-items:center;justify-content:center;padding:16px;}
+.spk-status-ov.open{display:flex;}
+.spk-status{background:#0f1c2c;border:1px solid #1e3347;border-radius:14px;width:min(1100px,100%);max-height:92vh;overflow:auto;padding:20px 22px;color:#d7e6f5;}
+.spk-status h2{font-size:18px;margin:0 0 4px;color:#e0f0ff;}
+.spk-status .spk-tools{display:flex;gap:8px;align-items:center;margin:10px 0 14px;flex-wrap:wrap;font-size:12.5px;}
+.spk-status select{background:#0a1628;color:#d7e6f5;border:1px solid #1e3347;border-radius:6px;padding:5px 8px;}
+.spk-status table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.spk-status th{background:#13263a;color:#9fc1de;padding:8px;text-align:center;border-bottom:1px solid #1e3347;}
+.spk-status td{padding:8px;border-bottom:1px solid #13263a;text-align:center;vertical-align:top;}
+.spk-status td.l{text-align:left;}
+.spk-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;}
+.spk-badge.ok{background:#14532d;color:#bbf7d0;} .spk-badge.no{background:#4c1d1d;color:#fecaca;} .spk-badge.part{background:#3f3a12;color:#fde68a;}
+.spk-chips{display:flex;flex-wrap:wrap;gap:4px;}
+.spk-chips span{font-size:11px;padding:2px 7px;border-radius:5px;background:#13263a;border:1px solid #1e3347;}
+.spk-chips span.c{background:#14532d;border-color:#166534;color:#bbf7d0;}
 </style>
 </head>
 <body>
@@ -967,6 +1007,9 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       </div>
     </div>
 
+    <!-- 담당자별 일별 매출 변동 알림창 (6개, JS로 채움) -->
+    <div id="spikeCards" style="display:contents;"></div>
+
     <!-- 매출 급락(전달 대비 10%↑ 하락) 점검 필요 알림 모달 -->
     <div class="rc-alert-modal decline-alert-modal" id="declineAlertBox" style="display:none;">
       <div class="rc-alert-icon">🔻</div>
@@ -991,6 +1034,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
     <div class="brand"><span class="dot"></span><span id="brandTitle">복호두 매출 현황판</span></div>
     <div class="top-right">
       <span class="last-update" id="lastUpdate">데이터 로딩 중...</span>
+      <button class="upload-btn" onclick="window.openSpikeStatus()" style="border-color:#4ade80;color:#4ade80;cursor:pointer;">✅ 매출 변동 확인 현황</button>
       <button class="upload-btn" id="maskBtn" onclick="toggleMaskNames()" style="border-color:#6b8fa8;color:#6b8fa8;cursor:pointer;">
         👁️ 매장명 가리기
       </button>
@@ -10075,7 +10119,7 @@ function isLivePrExcluded_(name){
   window.addEventListener('DOMContentLoaded', function(){
     renderContractKpis();
     checkContractAlert(); // 업데이트 안내 모달과 같은 화면(오버레이)에 함께 표시됨
-    checkDeclineAlert(); // 전달 대비 10%↑ 매출 하락 매장 점검 필요 알림
+    // checkDeclineAlert(); // [2026-12-08 끔] 매출 하락 알림 → 담당자별 '일별 매출 변동' 알림창으로 대체
     checkRoyaltyAlert(); // 로열티 미입금 매장 알림 (새로고침마다 항상)
   });
 })();
@@ -15573,7 +15617,8 @@ window.maybeCloseNoticeOverlay = function(){
   const r = document.getElementById('rcAlertBox');
   const d = document.getElementById('declineAlertBox');
   const y = document.getElementById('royaltyAlertBox');
-  if (u.style.display === 'none' && r.style.display === 'none' && d.style.display === 'none' && y.style.display === 'none') {
+  const spikeOpen = Array.from(document.querySelectorAll('.spk-card')).some(el => el.style.display !== 'none');
+  if (u.style.display === 'none' && r.style.display === 'none' && d.style.display === 'none' && y.style.display === 'none' && !spikeOpen) {
     document.getElementById('noticeOverlay').classList.remove('open');
   }
 };
@@ -20239,6 +20284,144 @@ document.addEventListener('keydown', function(ev){
 
   const start = () => { refreshMelting(); setInterval(refreshMelting, 10*60*1000); };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
+<!-- 매출 변동 확인 현황 (관리자용) -->
+<div class="spk-status-ov" id="spkStatusOv" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="spk-status">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+      <div><h2>✅ 매출 변동 확인 현황</h2><div style="font-size:12px;color:#6b8fa8;">담당자가 알림창에서 매장 확인·오늘 확인 완료를 눌렀는지 날짜별로 봅니다</div></div>
+      <button class="spk-x" onclick="document.getElementById('spkStatusOv').classList.remove('open')">×</button>
+    </div>
+    <div class="spk-tools">기준 매출일 <select id="spkStatusDate" onchange="window.renderSpikeStatus()"></select> <span id="spkStatusNote" style="color:#6b8fa8;"></span></div>
+    <div id="spkStatusBody">불러오는 중…</div>
+  </div>
+</div>
+
+<script>
+// ── 담당자별 일별 매출 변동 알림창 + 확인 체크 ──
+// 데이터: data/daily-spike.json (GitHub Actions가 매시간 갱신) — 어제 매출(배달 제외) vs 전년 같은 요일, ±20% 이상 매장
+// 체크 저장: SPIKE_API_URL(구글 Apps Script 웹앱). 연결 전에는 이 PC(브라우저)에만 저장.
+(function(){
+  const SPIKE_URL = 'https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/daily-spike.json';
+  const SPIKE_API_URL = 'PASTE_YOUR_SPIKE_APPS_SCRIPT_URL';
+  const apiOn = () => SPIKE_API_URL && SPIKE_API_URL.indexOf('PASTE_YOUR') === -1;
+  const MANAGERS = ['김태환 과장', '강동우 사원', '신아름 주임', '이중섭 대리', '이현민 주임', '임도형 과장'];
+  const fmt = n => Math.round(Number(n)||0).toLocaleString('ko-KR');
+  const wd = y => '일월화수목금토'[new Date(+y.slice(0,4), +y.slice(4,6)-1, +y.slice(6,8)).getDay()];
+  const lab = y => `${+y.slice(4,6)}/${+y.slice(6,8)}(${wd(y)})`;
+  const labY = y => `${y.slice(2,4)}/${+y.slice(4,6)}/${+y.slice(6,8)}(${wd(y)})`;
+  const kst = (n) => { const d = new Date(Date.now() + 9*3600*1000 + n*86400000); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let DATA = null, CHECKS = { store: {}, daily: {} }; // store[date|manager|name] = {at}, daily[date|manager] = {at}
+
+  // ── 저장소 (Apps Script 또는 이 PC) ──
+  const LS = 'spike_checks_v1';
+  const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || '{"store":{},"daily":{}}'); } catch(e){ return { store:{}, daily:{} }; } };
+  const lsSet = v => { try { localStorage.setItem(LS, JSON.stringify(v)); } catch(e){} };
+  async function loadChecks(from, to){
+    if(!apiOn()){ CHECKS = lsGet(); return; }
+    try{
+      const r = await fetch(`${SPIKE_API_URL}?action=list&from=${from}&to=${to}`);
+      const j = await r.json();
+      const st = {}, dl = {};
+      (j.store || []).forEach(x => { if(String(x.checked) === 'true' || x.checked === true) st[`${x.date}|${x.manager}|${x.store}`] = { at: x.at }; });
+      (j.daily || []).forEach(x => { if(String(x.done) === 'true' || x.done === true) dl[`${x.date}|${x.manager}`] = { at: x.at }; });
+      CHECKS = { store: st, daily: dl };
+    }catch(e){ CHECKS = lsGet(); }
+  }
+  async function saveCheck(kind, rec){
+    const now = new Date().toLocaleString('ko-KR');
+    if(kind === 'store'){ const k = `${rec.date}|${rec.manager}|${rec.store}`; if(rec.checked) CHECKS.store[k] = { at: now }; else delete CHECKS.store[k]; }
+    else { CHECKS.daily[`${rec.date}|${rec.manager}`] = { at: now }; }
+    if(!apiOn()){ lsSet(CHECKS); return; }
+    try{
+      await fetch(SPIKE_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({ action: kind }, rec)) });
+    }catch(e){ alert('저장에 실패했어요. 인터넷 연결을 확인해주세요.'); }
+  }
+
+  // ── 알림창 6개 ──
+  function cardHtml(mgr, day, info){
+    const list = (info.stores || []).filter(s => s.manager === mgr);
+    const done = list.filter(s => CHECKS.store[`${day}|${mgr}|${s.name}`]).length;
+    const dailyDone = CHECKS.daily[`${day}|${mgr}`];
+    const items = list.length ? list.map(s => {
+      const k = `${day}|${mgr}|${s.name}`, on = !!CHECKS.store[k];
+      const cls = s.rate >= 0 ? 'spk-up' : 'spk-down';
+      const rate = s.net === 0 ? '매출 없음' : `${s.rate >= 0 ? '▲' : '▼'} ${Math.abs(s.rate).toFixed(1)}%`;
+      return `<li class="${on?'done':''}"><input type="checkbox" ${on?'checked':''} title="매출 확인했어요" onchange="window.__spkToggle(this, '${day}', '${esc(mgr)}', '${esc(s.name)}')">
+        <span class="spk-name">${esc(s.name)}</span>
+        <span class="spk-amt">${fmt(s.net)}<br><span style="color:#5f7d95;">전년 ${fmt(s.prev)}</span></span>
+        <span class="spk-rate ${cls}">${rate}</span></li>`;
+    }).join('') : '<div class="spk-empty">±' + (DATA.threshold||20) + '% 이상 변동 매장이 없어요 👍</div>';
+    return `<div class="spk-card" data-mgr="${esc(mgr)}">
+      <div class="spk-head"><h3>${esc(mgr)} · <span>${list.length}곳</span></h3><button class="spk-x" title="닫기" onclick="window.__spkClose(this)">×</button></div>
+      <div class="spk-sub">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate)} · ±${DATA.threshold||20}% 이상</div>
+      <ul class="spk-list">${items}</ul>
+      <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
+        <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ')' : '오늘 확인 완료'}</button></div>
+      ${apiOn() ? '' : '<div class="spk-local">※ 서버 연결 전이라 체크가 이 PC에만 저장돼요</div>'}
+    </div>`;
+  }
+  window.__spkToggle = async function(el, day, mgr, store){
+    el.closest('li').classList.toggle('done', el.checked);
+    await saveCheck('store', { date: day, manager: mgr, store, checked: el.checked });
+    const card = el.closest('.spk-card'); const all = card.querySelectorAll('.spk-list input'); const n = Array.from(all).filter(x => x.checked).length;
+    card.querySelector('[data-prog]').textContent = `확인 ${n} / ${all.length}`;
+  };
+  window.__spkDaily = async function(btn, day, mgr){
+    if(btn.classList.contains('on')) return;
+    const card = btn.closest('.spk-card'); const all = card.querySelectorAll('.spk-list input'); const left = Array.from(all).filter(x => !x.checked).length;
+    if(left && !confirm(`아직 확인 안 한 매장이 ${left}곳 있어요. 그래도 오늘 확인 완료로 할까요?`)) return;
+    await saveCheck('daily', { date: day, manager: mgr });
+    btn.classList.add('on'); btn.textContent = '✅ 오늘 확인 완료';
+  };
+  window.__spkClose = function(btn){
+    btn.closest('.spk-card').style.display = 'none'; // 나머지 알림창은 자동으로 가운데 정렬
+    if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
+  };
+
+  async function init(){
+    try{
+      const r = await fetch(`${SPIKE_URL}?_=${Date.now()}`); if(!r.ok) return;
+      DATA = await r.json();
+      const day = kst(-1); // 화면을 켠 날의 '어제' 매출
+      const info = DATA.days && DATA.days[day]; if(!info) return;
+      await loadChecks(day, day);
+      document.getElementById('spikeCards').innerHTML = MANAGERS.map(m => cardHtml(m, day, info)).join('');
+      if(window.openNoticeOverlay) window.openNoticeOverlay();
+    }catch(e){ /* 조용히 무시 */ }
+  }
+
+  // ── 확인 현황 (관리자) ──
+  window.openSpikeStatus = async function(){
+    document.getElementById('spkStatusOv').classList.add('open');
+    if(!DATA){ try{ DATA = await (await fetch(`${SPIKE_URL}?_=${Date.now()}`)).json(); }catch(e){ document.getElementById('spkStatusBody').textContent = '데이터를 불러오지 못했어요.'; return; } }
+    const days = Object.keys(DATA.days || {}).sort().reverse();
+    const sel = document.getElementById('spkStatusDate');
+    const nextDay = d => { const x = new Date(Date.UTC(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8)+1)); return x.toISOString().slice(0,10).replace(/-/g,''); };
+    sel.innerHTML = days.map(d => `<option value="${d}">${lab(d)} 매출 · ${lab(nextDay(d))} 알림</option>`).join('');
+    await loadChecks(days[days.length-1], days[0]);
+    document.getElementById('spkStatusNote').textContent = apiOn() ? '' : '※ 서버 연결 전: 이 PC에서 체크한 내용만 보여요';
+    window.renderSpikeStatus();
+  };
+  window.renderSpikeStatus = function(){
+    const day = document.getElementById('spkStatusDate').value; const info = DATA.days[day] || { stores: [] };
+    const rows = MANAGERS.map(m => {
+      const list = info.stores.filter(s => s.manager === m);
+      const done = list.filter(s => CHECKS.store[`${day}|${m}|${s.name}`]);
+      const dl = CHECKS.daily[`${day}|${m}`];
+      const badge = dl ? `<span class="spk-badge ok">완료</span><div style="font-size:10.5px;color:#6b8fa8;margin-top:3px;">${esc(dl.at||'')}</div>` : `<span class="spk-badge no">미확인</span>`;
+      const pb = !list.length ? '<span class="spk-badge ok">대상 없음</span>' : (done.length === list.length ? `<span class="spk-badge ok">${done.length}/${list.length}</span>` : `<span class="spk-badge ${done.length?'part':'no'}">${done.length}/${list.length}</span>`);
+      const chips = list.map(s => `<span class="${CHECKS.store[`${day}|${m}|${s.name}`]?'c':''}" title="${s.rate}%">${CHECKS.store[`${day}|${m}|${s.name}`]?'✔ ':''}${esc(s.name)} ${s.rate>=0?'▲':'▼'}${Math.abs(s.rate).toFixed(0)}%</span>`).join('');
+      return `<tr><td style="font-weight:700;white-space:nowrap;">${esc(m)}</td><td>${badge}</td><td>${pb}</td><td class="l"><div class="spk-chips">${chips || '-'}</div></td></tr>`;
+    }).join('');
+    document.getElementById('spkStatusBody').innerHTML = `<div style="font-size:12px;color:#6b8fa8;margin-bottom:8px;">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate||day)} · ±${DATA.threshold||20}% 이상 변동 매장 ${info.stores.length}곳</div>
+      <table><thead><tr><th style="width:120px;">담당자</th><th style="width:150px;">오늘 확인 완료</th><th style="width:110px;">매장 확인</th><th>변동 매장 (초록 = 확인함)</th></tr></thead><tbody>${rows}</tbody></table>`;
+  };
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
 </body>
