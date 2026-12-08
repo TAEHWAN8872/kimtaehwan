@@ -20297,7 +20297,8 @@ document.addEventListener('keydown', function(ev){
       <div><h2>✅ 매출 변동 확인 현황</h2><div style="font-size:12px;color:#6b8fa8;">담당자가 알림창에서 매장 확인·오늘 확인 완료를 눌렀는지 날짜별로 봅니다</div></div>
       <button class="spk-x" onclick="document.getElementById('spkStatusOv').classList.remove('open')">×</button>
     </div>
-    <div class="spk-tools">기준 매출일 <select id="spkStatusDate" onchange="window.renderSpikeStatus()"></select> <span id="spkStatusNote" style="color:#6b8fa8;"></span></div>
+    <div class="spk-tools">기준 매출일 <select id="spkStatusDate" onchange="window.renderSpikeStatus()"></select> <span id="spkStatusNote" style="color:#6b8fa8;"></span>
+      <button id="spkUnhideBtn" onclick="window.__spkUnhideAll()" style="margin-left:auto;font-size:12px;padding:6px 12px;border-radius:7px;border:1px solid #60a5fa;background:transparent;color:#93c5fd;cursor:pointer;">숨긴 알림창 다시 보기</button></div>
     <div id="spkStatusBody">불러오는 중…</div>
   </div>
 </div>
@@ -20369,7 +20370,7 @@ document.addEventListener('keydown', function(ev){
       <ul class="spk-list">${items}</ul>
       <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
         <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ')' : '오늘 확인 완료'}</button></div>
-      <label class="spk-hide"><input type="checkbox" onchange="window.__spkHideWeek(this, '${esc(mgr)}')"> 이번 주 다시 보지 않기 <span>내 담당이 아니면 체크하세요 · 이 PC에서 이번 일요일까지 안 떠요</span></label>
+      <label class="spk-hide"><input type="checkbox" onchange="window.__spkHideWeek(this, '${esc(mgr)}')"> 이번 주 다시 보지 않기</label>
       ${apiOn() ? '' : '<div class="spk-local">※ 서버 연결 전이라 체크가 이 PC에만 저장돼요</div>'}
     </div>`;
   }
@@ -20387,15 +20388,28 @@ document.addEventListener('keydown', function(ev){
     btn.classList.add('on'); btn.textContent = '✅ 오늘 확인 완료';
   };
   window.__spkHideWeek = function(el, mgr){
-    hideThisWeek(mgr, el.checked);
-    if(el.checked){ const card = el.closest('.spk-card'); card.style.display = 'none'; if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay(); }
+    if(!el.checked) return;
+    const ok = confirm(`⚠ [${mgr}] 알림창을 이번 주(일요일까지) 이 PC에서 띄우지 않을까요?\n\n· 내 담당이 아닌 알림이면 [확인]\n· 잘못 눌렀으면 [취소]\n\n숨긴 알림은 상단 '✅ 매출 변동 확인 현황' → '숨긴 알림창 다시 보기'로 언제든 되돌릴 수 있어요.`);
+    if(!ok){ el.checked = false; return; }
+    hideThisWeek(mgr, true);
+    const card = el.closest('.spk-card'); card.style.display = 'none'; if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
   };
+  // 숨긴 알림창 되돌리기 (확인 현황 화면의 버튼)
+  window.__spkUnhideAll = function(){
+    const set = hiddenSet();
+    if(!set.size){ alert('이번 주에 숨긴 알림창이 없어요.'); return; }
+    if(!confirm(`이번 주에 숨긴 알림창 ${set.size}개(${[...set].join(', ')})를 다시 보이게 할까요?`)) return;
+    try{ localStorage.removeItem(HIDE_KEY); }catch(e){}
+    document.getElementById('spkStatusOv').classList.remove('open');
+    init(true);
+  };
+  window.__spkHiddenLabel = () => { const set = hiddenSet(); return set.size ? `숨긴 알림창 다시 보기 (${set.size})` : '숨긴 알림창 다시 보기'; };
   window.__spkClose = function(btn){
     btn.closest('.spk-card').style.display = 'none'; // 나머지 알림창은 자동으로 가운데 정렬
     if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
   };
 
-  async function init(){
+  async function init(force){
     try{
       const r = await fetch(`${SPIKE_URL}?_=${Date.now()}`); if(!r.ok) return;
       DATA = await r.json();
@@ -20420,6 +20434,7 @@ document.addEventListener('keydown', function(ev){
     sel.innerHTML = days.map(d => `<option value="${d}">${lab(d)} 매출 · ${lab(nextDay(d))} 알림</option>`).join('');
     await loadChecks(days[days.length-1], days[0]);
     document.getElementById('spkStatusNote').textContent = apiOn() ? '' : '※ 서버 연결 전: 이 PC에서 체크한 내용만 보여요';
+    document.getElementById('spkUnhideBtn').textContent = window.__spkHiddenLabel();
     window.renderSpikeStatus();
   };
   window.renderSpikeStatus = function(){
