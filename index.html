@@ -933,6 +933,11 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-rate{font-weight:800;white-space:nowrap;min-width:58px;text-align:right;}
 .spk-up{color:#f87171;} .spk-down{color:#60a5fa;}
 .spk-dlv{color:#fbbf24;font-weight:600;}
+.spk-ud{display:flex;gap:8px;margin:0 0 8px;font-size:12px;}
+.spk-ud span{flex:1;text-align:center;border-radius:8px;padding:5px 6px;}
+.spk-ud .d{background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.45);color:#93c5fd;}
+.spk-ud .u{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.45);color:#fca5a5;}
+.spk-ud b{font-size:14px;margin:0 1px;}
 .spk-allbar{order:-1;flex:0 0 100%;display:flex;justify-content:center;}
 .spk-allbar button{font-size:13px;font-weight:700;padding:9px 18px;border-radius:999px;border:1px solid #f87171;background:#2a1418;color:#fecaca;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);}
 .spk-allbar button:hover{background:#3f1a20;}
@@ -20514,6 +20519,7 @@ document.addEventListener('keydown', function(ev){
     return `<div class="spk-card" data-mgr="${esc(mgr)}">
       <div class="spk-head"><h3>${esc(mgr)} · <span>${list.length}개 매장</span></h3><button class="spk-x" title="닫기" onclick="window.__spkClose(this)">×</button></div>
       <div class="spk-sub">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate)} · ±${DATA.threshold||20}% 이상</div>
+      ${list.length ? `<div class="spk-ud"><span class="d">▼ 하락 <b>${list.filter(s=>s.rate<0).length}</b>개 매장</span><span class="u">▲ 상승 <b>${list.filter(s=>s.rate>0).length}</b>개 매장</span></div>` : ''}
       <ul class="spk-list">${items}</ul>
       <div class="spk-foot"><span class="spk-prog" data-prog>확인 ${done} / ${list.length}</span>
         <button class="spk-daily ${dailyDone?'on':''}" onclick="window.__spkDaily(this, '${day}', '${esc(mgr)}')">${dailyDone ? '✅ 오늘 확인 완료 (' + esc(String(dailyDone.at).replace(/^.*?(\d+:\d+).*$/, '$1')) + ') · 누르면 취소' : '오늘 확인 완료'}</button></div>
@@ -20610,14 +20616,14 @@ document.addEventListener('keydown', function(ev){
       const badge = dl ? `<span class="spk-badge ok">완료</span><div style="font-size:10.5px;color:#6b8fa8;margin-top:3px;">${esc(dl.at||'')}</div>` : `<span class="spk-badge no">미확인</span>`;
       const pb = !list.length ? '<span class="spk-badge ok">대상 없음</span>' : (done.length === list.length ? `<span class="spk-badge ok">${done.length}/${list.length}</span>` : `<span class="spk-badge ${done.length?'part':'no'}">${done.length}/${list.length}</span>`);
       const chips = list.map(s => `<span class="${CHECKS.store[`${day}|${m}|${s.name}`]?'c':''}" title="${s.rate}%">${CHECKS.store[`${day}|${m}|${s.name}`]?'✔ ':''}${esc(s.name)} ${s.rate>=0?'▲':'▼'}${Math.abs(s.rate).toFixed(0)}%</span>`).join('');
-      return `<tr><td style="font-weight:700;white-space:nowrap;">${esc(m)}</td><td>${badge}</td><td>${pb}</td><td class="l"><div class="spk-chips">${chips || '-'}</div></td></tr>`;
+      return `<tr><td style="font-weight:700;white-space:nowrap;">${esc(m)}</td><td>${badge}</td><td>${pb}</td><td style="white-space:nowrap;"><span style="color:#60a5fa;font-weight:700;">▼${list.filter(s=>s.rate<0).length}</span> <span style="color:#6b8fa8;">/</span> <span style="color:#f87171;font-weight:700;">▲${list.filter(s=>s.rate>0).length}</span></td><td class="l"><div class="spk-chips">${chips || '-'}</div></td></tr>`;
     }).join('');
     document.getElementById('spkStatusBody').innerHTML = `<div style="font-size:12px;color:#6b8fa8;margin-bottom:8px;">${lab(day)} 매출(배달 제외) vs 전년 ${labY(info.prevDate||day)} · ±${DATA.threshold||20}% 이상 변동 ${info.stores.length}개 매장</div>
       <div style="display:flex;gap:10px;margin:0 0 12px;flex-wrap:wrap;">
         <div style="flex:1;min-width:150px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#93c5fd;">▼ 하락 매장</div><div style="font-size:22px;font-weight:800;color:#60a5fa;">${info.stores.filter(s=>s.rate<0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 매장</span></div></div>
         <div style="flex:1;min-width:150px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);border-radius:10px;padding:10px 14px;"><div style="font-size:12px;color:#fca5a5;">▲ 상승 매장</div><div style="font-size:22px;font-weight:800;color:#f87171;">${info.stores.filter(s=>s.rate>0).length}<span style="font-size:13px;font-weight:600;margin-left:3px;">개 매장</span></div></div>
       </div>
-      <table><thead><tr><th style="width:120px;">담당자</th><th style="width:150px;">오늘 확인 완료</th><th style="width:110px;">매장 확인</th><th>변동 매장 (초록 = 확인함)</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <table><thead><tr><th style="width:120px;">담당자</th><th style="width:150px;">오늘 확인 완료</th><th style="width:110px;">매장 확인</th><th style="width:120px;">하락 / 상승</th><th>변동 매장 (초록 = 확인함)</th></tr></thead><tbody>${rows}</tbody></table>`;
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
