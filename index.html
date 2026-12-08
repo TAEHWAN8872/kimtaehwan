@@ -969,20 +969,22 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 <!-- ===== 화면 로그인 (관리자=전체, 담당자=본인 매장만) ===== -->
 <style>
 .login-gate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 30% 20%,#14304d 0%,#08121e 70%);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;}
-.login-box{width:min(360px,100%);background:#0f1c2c;border:1px solid #1e3347;border-radius:16px;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.55);color:#d7e6f5;}
-.login-box h1{font-size:19px;margin:0 0 4px;color:#e0f0ff;}
-.login-box .sub{font-size:12px;color:#6b8fa8;margin-bottom:18px;}
-.login-box label{display:block;font-size:12px;color:#9fc1de;margin:10px 0 5px;}
-.login-box input{width:100%;box-sizing:border-box;background:#0a1628;border:1px solid #1e3347;border-radius:8px;padding:11px 12px;color:#e0f0ff;font-size:14px;outline:none;}
+.login-box{width:min(460px,100%);background:#0f1c2c;border:1px solid #1e3347;border-radius:20px;padding:34px 38px 28px;box-shadow:0 30px 80px rgba(0,0,0,.55);color:#d7e6f5;}
+.login-box h1{font-size:24px;margin:0 0 6px;color:#e0f0ff;text-align:center;}
+.login-mascot{display:block;width:190px;height:auto;margin:-6px auto 10px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45));}
+.login-box .sub{font-size:13.5px;color:#6b8fa8;margin-bottom:20px;text-align:center;}
+.login-box label{display:block;font-size:13.5px;color:#9fc1de;margin:10px 0 5px;}
+.login-box input{width:100%;box-sizing:border-box;background:#0a1628;border:1px solid #1e3347;border-radius:8px;padding:14px 14px;color:#e0f0ff;font-size:16px;outline:none;}
 .login-box input:focus{border-color:#60a5fa;}
-.login-box button{width:100%;margin-top:18px;padding:12px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-size:14px;font-weight:700;cursor:pointer;}
+.login-box button{width:100%;margin-top:22px;padding:15px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer;}
 .login-box button:hover{background:#1d4ed8;}
 .login-err{min-height:18px;font-size:12px;color:#f87171;margin-top:10px;text-align:center;}
 .login-chip{font-size:12px;color:#c8dff0;background:#132537;border:1px solid #1e3347;border-radius:999px;padding:6px 12px;white-space:nowrap;}
 </style>
 <div class="login-gate" id="loginGate">
   <form class="login-box" onsubmit="event.preventDefault();window.__bkLogin();">
-    <h1>🌰 복호두 매출 현황판</h1>
+    <img class="login-mascot" src="assets/login-mascot.png" alt="복호두">
+    <h1>복호두 매출 현황판</h1>
     <div class="sub">아이디와 비밀번호를 입력해 주세요</div>
     <label for="lgId">아이디</label>
     <input id="lgId" autocomplete="username" placeholder="예: 김태환">
