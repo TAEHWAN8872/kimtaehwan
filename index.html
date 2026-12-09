@@ -918,7 +918,8 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 @media (max-width:760px){.rt-item{grid-template-columns:1fr 1fr;}}
 
 /* ── 담당자별 일별 매출 변동 알림창 ── */
-.notice-stack .spk-card{flex:0 1 400px;max-height:44vh;overflow:hidden;display:flex;flex-direction:column;background:#111e2e;border:1px solid #3b82f6;border-radius:14px;padding:16px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+.notice-stack:has(.spk-card){max-height:none;padding:8px 0 24px;}
+.notice-stack .spk-card{flex:0 1 420px;height:min(680px,calc(100vh - 110px));min-height:420px;overflow:hidden;display:flex;flex-direction:column;background:#111e2e;border:1px solid #3b82f6;border-radius:14px;padding:16px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
 .spk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
 .spk-head h3{font-size:15px;color:#e0f0ff;margin:0;}
 .spk-head h3 span{color:#93c5fd;font-weight:800;}
