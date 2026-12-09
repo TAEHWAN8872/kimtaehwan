@@ -183,6 +183,10 @@ jobs:
         if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
         continue-on-error: true
         run: node scripts/daily-spike.js
+      - name: 이번 달 누적 매출(올해 vs 작년 같은 날짜) 요약 파일 갱신 (API 호출 없음 — 현황판 가맹점 매출 성장 화면용)
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
+        continue-on-error: true
+        run: node scripts/growth-mtd.js
       - name: 신메뉴 판매량 요약 파일 갱신 (API 호출 없음 — product-daily.json 재사용, 현황판 LIVE 칩용)
         if: github.event_name == 'schedule' || github.event.inputs.mode == 'daily'
         continue-on-error: true
@@ -316,7 +320,7 @@ jobs:
           # (JSON 데이터를 rebase로 합치면 충돌이 나서 멈추는 문제가 있었음 — 실행은 한 번에 하나씩만
           #  돌고 매번 최신 main에서 시작하므로, 이번 결과로 덮어쓰는 게 맞다)
           collect_files() {
-            for f in data/live-daily.json data/product-daily.json data/receipt-today.json data/catchup-state.json data/new-menu.json data/daily-spike.json data/product-category.json data/menu-*.json data/hour/*.json; do
+            for f in data/live-daily.json data/product-daily.json data/receipt-today.json data/catchup-state.json data/new-menu.json data/daily-spike.json data/growth-mtd.json data/product-category.json data/menu-*.json data/hour/*.json; do
               [ -f "$f" ] && echo "$f"
             done
           }

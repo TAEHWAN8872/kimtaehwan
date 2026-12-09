@@ -3435,7 +3435,44 @@ function renderHero(data, idx, isAuto){
     </div>`;
 }
 // ════════ [1단계] 전년 대비 하락/상승 TOP5 ════════
+// 가맹점 매출 성장 화면 전용: 왼쪽 25년 / 오른쪽 26년 이번 달 1일~오늘 누적 매출 비교
+let __growthMtd=null, __growthMtdAt=0;
+async function renderGrowthMtd(data){
+  const dn=document.getElementById('moverDown'), up=document.getElementById('moverUp');
+  const now=Date.now();
+  if(!__growthMtd || now-__growthMtdAt>10*60*1000){
+    try{ __growthMtd=await (await fetch('https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/growth-mtd.json?_='+now)).json(); __growthMtdAt=now; }
+    catch(e){ dn.innerHTML=up.innerHTML='<div style="padding:14px;color:#8aa6bf;font-size:12px;">일별 매출을 불러오지 못했어요</div>'; return; }
+  }
+  if(currentFilter!==GROWTH_KEY) return;
+  const G=__growthMtd, M=G.month, D=G.days;
+  const nrm=n=>String(n||'').replace(/\s+/g,'').replace('복호두','');
+  const rows=data.map(b=>{ const r=(G.stores||{})[nrm(b.name)]||{cur:[],prev:[]}; const prev=r.prev.reduce((a,v)=>a+v,0), cur=r.cur.reduce((a,v)=>a+v,0); return {b,prev,cur,rate:prev>0?(cur-prev)/prev*100:null}; })
+    .sort((a,b)=>b.cur-a.cur);
+  const sumP=rows.reduce((a,x)=>a+x.prev,0), sumC=rows.reduce((a,x)=>a+x.cur,0);
+  const tRate=sumP>0?(sumC-sumP)/sumP*100:null;
+  const rng=`${M}/1~${M}/${D}`;
+  const yy=y=>String(y).slice(2);
+  document.getElementById('moverDownTitle').innerHTML=`<span style="color:#f59e0b;">📅</span> ${yy(G.lastYear)}년 ${rng} 누적 매출`;
+  document.getElementById('moverUpTitle').innerHTML=`<span style="color:#38bdf8;">📅</span> ${yy(G.thisYear)}년 ${rng} 누적 매출`;
+  const maxV=Math.max(1,...rows.map(x=>Math.max(x.prev,x.cur)));
+  const head=(lbl,val,extra)=>`<div style="display:flex;align-items:baseline;justify-content:space-between;padding:4px 4px 10px;border-bottom:1px solid #1e3347;margin-bottom:4px;"><span style="font-size:12px;color:#8aa6bf;">${lbl}</span><span style="font-size:18px;font-weight:800;color:#e0f0ff;">${fmt(val)}${extra||''}</span></div>`;
+  const item=(x,i,v,col,rateHtml)=>`<div class="mv-item" data-bname="${escapeAttr(x.b.name)}">
+      <span class="mv-rank">${i+1}</span>
+      <span class="mv-name"><span class="store-name">${x.b.name}</span><small>${x.b.manager}</small></span>
+      <span class="mv-bar"><i style="width:${Math.round(v/maxV*100)}%;background:${col};"></i></span>
+      <span class="mv-val">${v?fmt(v):'-'}</span>
+      <span class="mv-rate" style="min-width:58px;">${rateHtml}</span>
+    </div>`;
+  dn.innerHTML=head(`${yy(G.lastYear)}년 ${rng} 합계 · ${rows.length}개 매장`,sumP)+rows.map((x,i)=>item(x,i,x.prev,'#f59e0b','')).join('');
+  up.innerHTML=head(`${yy(G.thisYear)}년 ${rng} 합계 · 오늘(${D}일)은 실시간 진행 중`,sumC,tRate==null?'':` <span class="${pctCls(tRate)}" style="font-size:13px;">${pctTxt(tRate)}</span>`)
+    +rows.map((x,i)=>item(x,i,x.cur,'#38bdf8',x.rate==null?'<span style="color:#6b8fa8;">신규</span>':`<span class="${pctCls(x.rate)}">${pctTxt(x.rate)}</span>`)).join('');
+  document.querySelectorAll('#moverDown .mv-item,#moverUp .mv-item').forEach(n=>n.addEventListener('click',function(){
+    const b=window.__allMap&&window.__allMap[this.dataset.bname]; if(b) openBranchModal(b);
+  }));
+}
 function renderMovers(data, idx){
+  if(typeof currentFilter!=='undefined' && currentFilter===GROWTH_KEY){ renderGrowthMtd(data); return; }
   if(idx<0) return;
   const rows=storeRowsAt(data, idx).filter(x=>x.rate!=null);
   const down=[...rows].sort((a,b)=>a.rate-b.rate).slice(0,5).filter(x=>x.rate<0);
