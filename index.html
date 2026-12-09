@@ -3435,7 +3435,7 @@ function renderHero(data, idx, isAuto){
     </div>`;
 }
 // ════════ [1단계] 전년 대비 하락/상승 TOP5 ════════
-// 가맹점 매출 성장 화면 전용: 왼쪽 25년 / 오른쪽 26년 이번 달 1일~오늘 누적 매출 비교
+// 가맹점 매출 성장 화면 전용: 왼쪽 25년 / 오른쪽 26년 이번 달 1일~어제 누적 매출 비교
 let __growthMtd=null, __growthMtdAt=0;
 async function renderGrowthMtd(data){
   const dn=document.getElementById('moverDown'), up=document.getElementById('moverUp');
@@ -3465,11 +3465,62 @@ async function renderGrowthMtd(data){
       <span class="mv-rate" style="min-width:58px;">${rateHtml}</span>
     </div>`;
   dn.innerHTML=head(`${yy(G.lastYear)}년 ${rng} 합계 · ${rows.length}개 매장`,sumP)+rows.map((x,i)=>item(x,i,x.prev,'#f59e0b','')).join('');
-  up.innerHTML=head(`${yy(G.thisYear)}년 ${rng} 합계 · 오늘(${D}일)은 실시간 진행 중`,sumC,tRate==null?'':` <span class="${pctCls(tRate)}" style="font-size:13px;">${pctTxt(tRate)}</span>`)
+  up.innerHTML=head(`${yy(G.thisYear)}년 ${rng} 합계 · 어제까지`,sumC,tRate==null?'':` <span class="${pctCls(tRate)}" style="font-size:13px;">${pctTxt(tRate)}</span>`)
     +rows.map((x,i)=>item(x,i,x.cur,'#38bdf8',x.rate==null?'<span style="color:#6b8fa8;">신규</span>':`<span class="${pctCls(x.rate)}">${pctTxt(x.rate)}</span>`)).join('');
   document.querySelectorAll('#moverDown .mv-item,#moverUp .mv-item').forEach(n=>n.addEventListener('click',function(){
-    const b=window.__allMap&&window.__allMap[this.dataset.bname]; if(b) openBranchModal(b);
+    openGrowthDaily(this.dataset.bname);
   }));
+  document.querySelectorAll('#moverDownTitle,#moverUpTitle').forEach(t=>{ const h=t.parentNode.querySelector('.mv-hint'); if(h) h.textContent='클릭하면 일별 매출'; });
+}
+// 매장 클릭 → 일별 매출 (25년 vs 26년 같은 날짜)
+function openGrowthDaily(name){
+  const G=__growthMtd; if(!G) return;
+  const nrm=n=>String(n||'').replace(/\s+/g,'').replace('복호두','');
+  const r=(G.stores||{})[nrm(name)]||{cur:[],prev:[]};
+  const M=G.month, yy=y=>String(y).slice(2), WD='일월화수목금토';
+  const wd=(y,d)=>WD[new Date(y, M-1, d).getDay()];
+  const maxV=Math.max(1,...r.cur,...r.prev);
+  let cp=0, cc=0;
+  const rows=[];
+  for(let i=0;i<G.days;i++){
+    const d=i+1, p=r.prev[i]||0, c=r.cur[i]||0; cp+=p; cc+=c;
+    const rt=p>0?(c-p)/p*100:null;
+    rows.push(`<tr>
+      <td style="text-align:left;white-space:nowrap;">${M}/${d}</td>
+      <td style="color:#8aa6bf;font-size:11px;">${wd(G.lastYear,d)} / ${wd(G.thisYear,d)}</td>
+      <td><div class="gd-bar"><i style="width:${Math.round(p/maxV*100)}%;background:#f59e0b;"></i></div>${p?fmt(p):'-'}</td>
+      <td><div class="gd-bar"><i style="width:${Math.round(c/maxV*100)}%;background:#38bdf8;"></i></div>${c?fmt(c):'-'}</td>
+      <td>${!c&&p?'<span style="color:#6b8fa8;">휴무</span>':rt==null?'<span style="color:#6b8fa8;">-</span>':`<span class="${pctCls(rt)}">${pctTxt(rt)}</span>`}</td>
+      <td style="color:#9fc1de;">${fmt(cc)}<div style="font-size:10.5px;color:#6b8fa8;">전년 ${fmt(cp)}</div></td>
+    </tr>`);
+  }
+  const tr=cp>0?(cc-cp)/cp*100:null;
+  let ov=document.getElementById('growthDailyOv');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='growthDailyOv';
+    ov.innerHTML=`<style>
+      #growthDailyOv{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;}
+      #growthDailyOv .gd-box{background:#0f1c2c;border:1px solid #1e3347;border-radius:14px;width:min(760px,100%);max-height:88vh;overflow:auto;padding:20px 22px;color:#d7e6f5;}
+      #growthDailyOv table{width:100%;border-collapse:collapse;font-size:12.5px;}
+      #growthDailyOv th{position:sticky;top:0;background:#132537;color:#9fc1de;font-weight:600;padding:8px 6px;text-align:right;}
+      #growthDailyOv td{padding:7px 6px;border-bottom:1px solid #1a2d40;text-align:right;}
+      #growthDailyOv .gd-bar{height:4px;background:#1a2d40;border-radius:2px;margin-bottom:3px;}
+      #growthDailyOv .gd-bar i{display:block;height:100%;border-radius:2px;}
+    </style><div class="gd-box" onclick="event.stopPropagation()"></div>`;
+    ov.addEventListener('click',()=>ov.remove());
+    document.body.appendChild(ov);
+  }
+  ov.querySelector('.gd-box').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;">
+      <div><div style="font-size:17px;font-weight:800;color:#e0f0ff;">${escapeAttr(name)} · 일별 매출</div>
+      <div style="font-size:12px;color:#6b8fa8;margin-top:3px;">${yy(G.lastYear)}년 vs ${yy(G.thisYear)}년 ${M}/1~${M}/${G.days} (같은 날짜 비교 · 배달 포함 전체 매출)</div></div>
+      <button onclick="document.getElementById('growthDailyOv').remove()" style="background:none;border:none;color:#8aa6bf;font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:150px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;color:#fcd34d;">${yy(G.lastYear)}년 누적</div><div style="font-size:19px;font-weight:800;">${fmt(cp)}</div></div>
+      <div style="flex:1;min-width:150px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.4);border-radius:10px;padding:9px 12px;"><div style="font-size:11.5px;color:#7dd3fc;">${yy(G.thisYear)}년 누적</div><div style="font-size:19px;font-weight:800;">${fmt(cc)} ${tr==null?'':`<span class="${pctCls(tr)}" style="font-size:13px;">${pctTxt(tr)}</span>`}</div></div>
+    </div>
+    <table><thead><tr><th style="text-align:left;">날짜</th><th>요일 (${yy(G.lastYear)}/${yy(G.thisYear)})</th><th>${yy(G.lastYear)}년</th><th>${yy(G.thisYear)}년</th><th>증감</th><th>${yy(G.thisYear)}년 누적</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 function renderMovers(data, idx){
   if(typeof currentFilter!=='undefined' && currentFilter===GROWTH_KEY){ renderGrowthMtd(data); return; }
