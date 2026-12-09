@@ -52,6 +52,8 @@ body.hide-names .store-name:hover{
 .tab{font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;border:1px solid #1e3347;color:#6b8fa8;background:transparent;transition:all .2s;font-weight:500;}
 .tab:hover{border-color:#2a5a8a;color:#aac4e0;}
 .tab.active{color:#fff;font-weight:700;}
+.tab.tab-growth{border-color:#22c55e;color:#86efac;margin-left:6px;}
+.tab.tab-growth.active{background:#14532d;color:#dcfce7;border-color:#4ade80;}
 .tab.dimmed{opacity:1;border-color:#1e3347 !important;color:#4a6070 !important;}
 .tab[data-color="전체"]{border-color:#2a5a8a;color:#7eb8e8;}
 .tab[data-color="전체"].active{background:#1a3a5c;border-color:#2a5a8a;color:#7eb8e8;}
@@ -2808,8 +2810,11 @@ function getGoal(name, monthIdx){
   return v25 > 0 ? Math.round(v25 * (1 + GOAL_GROWTH)) : 0;
 }
 
+// 가맹점 매출 성장 관리 매장 (업무 > 매출 분석 > 가맹점 매출 성장)
+const GROWTH_KEY = '__growth__';
+const GROWTH_STORES = ['양주옥정점','광명점','용호빌리브점','지산범물점','삼성중앙역점','의정부민락점','강동상일점','군포산본점'];
 function filtered(){
-  let d = currentFilter==='all' ? ALL : ALL.filter(b=>b.manager===currentFilter);
+  let d = currentFilter==='all' ? ALL : currentFilter===GROWTH_KEY ? ALL.filter(b=>GROWTH_STORES.includes(b.name)) : ALL.filter(b=>b.manager===currentFilter);
   if(currentRegion!=='all') d = d.filter(b=>b.region===currentRegion);
   if(currentSearch) d = d.filter(b=>b.name.includes(currentSearch));
   return d;
@@ -2828,7 +2833,10 @@ function renderTabs(){
   const mgrs=['all',...sorted,...others];
   window.__tabMgrs = mgrs;
   const el=document.getElementById('tabs');
+  const showGrowth = !(window.__AUTH && window.__AUTH.mgr);
+  if(showGrowth) mgrs.push(GROWTH_KEY);
   el.innerHTML=mgrs.map((m,i)=>{
+    if(m===GROWTH_KEY) return `<div class="tab tab-growth" id="tab-${i}" onclick="setFilter(window.__tabMgrs[${i}])" title="${GROWTH_STORES.join(', ')}">🌱 가맹점 매출 성장</div>`;
     const label=m==='all'?'전체':m;
     return `<div class="tab" id="tab-${i}" data-color="${label}" onclick="setFilter(window.__tabMgrs[${i}])">${label}</div>`;
   }).join('');
@@ -4879,7 +4887,7 @@ function openCumulModal(){
   const activeIdxs = MONTHS.map((_,i)=>i).filter(i=>data.some(b=>b.months[i]>0));
   if(!activeIdxs.length) return;
 
-  const filterDesc = currentFilter==='all'?'전체':currentFilter;
+  const filterDesc = currentFilter==='all'?'전체':currentFilter===GROWTH_KEY?'가맹점 매출 성장':currentFilter;
   const regionDesc = currentRegion==='all'?'전체 지역':currentRegion;
   document.getElementById('cumulModalSub').textContent =
     `${filterDesc} · ${regionDesc} · ${data.length}개 매장 기준`;
@@ -6086,6 +6094,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     // 모두에게 공통으로 보이는 링크: 'id':'URL' 형태. 'internal:sales' 처럼 쓰면 대시보드 안의 다른 탭으로 이동합니다.
     const WORK_URLS_DEFAULT={
       "analysis-0":"internal:sales",
+      "analysis-1":"internal:sales#growth",
       "ops-0":"https://docs.google.com/spreadsheets/u/0/d/1cbLE4A4lYLcNKLAl7FsKpT6pZ5hsBVcoagjv5222HXw/edit",
       "ops-1":"https://docs.google.com/spreadsheets/d/1NOkIDynWOguDokT6taOoUYMGDuMu8Wdlq9vWe5CcqS8/edit?gid=0#gid=0",
       "ops-2":"https://docs.google.com/spreadsheets/d/1NOkIDynWOguDokT6taOoUYMGDuMu8Wdlq9vWe5CcqS8/edit?gid=491275288#gid=491275288",
@@ -6137,7 +6146,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       {id:'volume',title:'판매량 데이터',sub:'상품별 판매량 및 데이터',icon:'🗄️',c:'#34d399',g1:'#a7f3d0',g2:'#34d399',cd:'#047857',items:[
         ['월별관리','로드,답례품,임의등록',0]]},
       {id:'analysis',title:'매출 분석',sub:'매출 현황판 및 분석',icon:'📈',c:'#facc15',g1:'#fef08a',g2:'#facc15',cd:'#a16207',items:[
-        ['체크관리','매출 현황판',0]]}
+        ['체크관리','매출 현황판',0],['체크관리','가맹점 매출 성장',1]]}
     ];
     // 나의 업무: 이 브라우저에만 저장되는, 직접 추가/수정/삭제하는 카드
     const MY={id:'my',title:'나의 업무',sub:'나만 보는 업무 · 직접 편집',icon:'📝',c:'#fb7185',g1:'#fecdd3',g2:'#fb7185',cd:'#be123c',mine:true,items:[]};
@@ -6285,7 +6294,14 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       const url=getUrl(id);
       if(!url){ if(r.sec.mine) window.workMyEdit(id); else window.workEdit(id); return; }
       writeJson(REC_KEY,[id].concat(idList(REC_KEY).filter(x=>x!==id)).slice(0,10));
-      if(url.indexOf('internal:')===0){ window.workCloseModal(); window.switchPage(url.slice(9)); return; }
+      if(url.indexOf('internal:')===0){
+        window.workCloseModal();
+        const tgt=url.slice(9).split('#');
+        window.switchPage(tgt[0]);
+        if(tgt[1]==='growth' && typeof setFilter==='function'){ setFilter(GROWTH_KEY); window.scrollTo(0,0); }
+        else if(tgt[0]==='sales' && typeof setFilter==='function' && currentFilter===GROWTH_KEY){ setFilter('all'); }
+        return;
+      }
       window.open(url,'_blank','noopener');
     };
     window.workEdit=function(id){
