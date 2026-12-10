@@ -357,3 +357,16 @@ jobs:
             -f hour_backfill_end=${{ steps.hour_backfill.outputs.continue_end }} \
             -f hour_backfill_store_codes="${{ github.event.inputs.hour_backfill_store_codes }}" \
             -f hour_backfill_chain_depth=${{ steps.hour_backfill.outputs.continue_depth }}
+      - name: PC 작업폴더 .git 용량 정리 (매 실행 큰 JSON 커밋이 쌓여 노트북 C 드라이브를 잡아먹던 문제)
+        # 실행마다 live-daily/product-daily(약 140MB)를 커밋하면서 예전 버전이 .git 에 계속 남아
+        # C:\actions-runner\_work 가 수 GB로 커졌다. 최신 커밋 1개만 남기고 나머지 기록은 지운다.
+        # (GitHub 저장소의 기록은 그대로 — 이 PC의 복사본만 가볍게)
+        if: always()
+        continue-on-error: true
+        run: |
+          [ -d .git ] || exit 0
+          echo "정리 전: $(du -sh .git | cut -f1)"
+          git fetch -q --depth=1 origin main && git reset -q --hard origin/main
+          git reflog expire --expire=now --all
+          git gc -q --prune=now
+          echo "정리 후: $(du -sh .git | cut -f1)"
