@@ -1,6 +1,6 @@
 {
  "안내": "메뉴 목록(menu-products.json)에 없는데 판매량이 많은 상품입니다. 메뉴면 products에 추가, 아니면 ignoreExact/ignorePatterns에 추가하세요.",
- "updatedAt": "2026-12-13T07:17:15.909Z",
+ "updatedAt": "2026-12-13T07:20:06.058Z",
  "months": {
   "202610": [],
   "202611": [
@@ -123,12 +123,12 @@
    },
    {
     "name": "팥&앙버터 호두과자",
-    "qty": 988,
+    "qty": 989,
     "stores": 69
    },
    {
     "name": "팥 호두과자",
-    "qty": 626,
+    "qty": 627,
     "stores": 68
    },
    {
