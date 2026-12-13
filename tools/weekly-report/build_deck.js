@@ -191,7 +191,7 @@ pres.addSection({ title: '지역별 매장 상세' });
 // MM: 담당자 데이터(금주 또는 누적), opt.tag: 제목 뒤 표시, opt.cur: '금주'/'누적', opt.period: 기간 안내
 function detailPages(MM, opt) {
   const CUR = opt.cur;
-  const MAXROWS = 17; // 한 장에 들어가는 데이터 행 수 (넘치면 다음 장으로 이어짐)
+  const MAXROWS = 18; // 한 장에 들어가는 데이터 행 수 (넘치면 다음 장으로 이어짐)
   const hdr3 = [th('지역'), th('매장'), th('영업일'), th('전년 동기간'), th(`${CUR} 매출`), th('배달 매출'), th(`${CUR}\n(배달 제외)`), th('증감액\n(배달 제외)'), th('전년 대비\n(배달 제외)'), th(`${W.month}월 목표\n(5%↑)`), th('진척률')];
   const UP_FILL = 'FCE4E2', DOWN_FILL = 'DCE8F8'; // 전년 대비 +15% 이상 / -5% 이하 줄 색
   const rows = [];
@@ -200,8 +200,14 @@ function detailPages(MM, opt) {
     list.forEach((x, i) => rows.push({ kind: 'store', rg: rg.region, first: i === 0, x }));
     rows.push({ kind: 'sub', rg: rg.region, x: rg, n: list.length });
   });
+  // 쪽 나누기: 한 장 최대 MAXROWS줄(바닥글과 안 겹치게). 지역이 남은 칸에 안 들어가면 새 장에서 시작,
+  // 한 지역이 한 장보다 길면 지역 중간에서 나눔(지역 칸은 장마다 다시 병합)
   const pages = []; let cur = [];
-  rows.forEach(r => { if (cur.length >= MAXROWS && r.kind === 'store' && r.first) { pages.push(cur); cur = []; } else if (cur.length >= MAXROWS + 4) { pages.push(cur); cur = []; } cur.push(r); });
+  const regionLen = rg => rows.filter(x => x.rg === rg).length;
+  rows.forEach(r => {
+    if (cur.length && r.kind === 'store' && r.first && cur.length + regionLen(r.rg) > MAXROWS && regionLen(r.rg) <= MAXROWS) { pages.push(cur); cur = []; }
+    if (cur.length >= MAXROWS) { pages.push(cur); cur = []; }
+    cur.push(r); });
   if (cur.length) pages.push(cur);
   pages.forEach((pg, pi) => {
     const s = pres.addSlide({ masterName: 'REPORT', sectionTitle: '지역별 매장 상세' });
@@ -215,7 +221,7 @@ function detailPages(MM, opt) {
       if (r.kind === 'sub') {
         const o = { fill: { color: HEX.ice }, bold: true };
         const del = MM.stores.filter(x => x.region === r.rg).reduce((a, x) => a + (x.delivery || 0), 0);
-        return [...regionCell, td(`소계 (${r.n}개 · 매장당 평균 ${won(r.x.avg)})`, Object.assign({ align: 'left' }, o)), td('', o),
+        return [...regionCell, td(`소계 (${r.n}개 · 평균 ${won(r.x.avg)})`, Object.assign({ align: 'left' }, o)), td('', o),
           td(won(r.x.prev), o), td(won(r.x.cur), o), td(won(del), o), td(won(r.x.cur - del), o),
           (() => { const nd = r.x.cur - del - r.x.prev, nr = r.x.prev ? nd / r.x.prev * 100 : null;
             return [td(`${nd >= 0 ? '+' : ''}${won(nd)}`, Object.assign({}, o, { color: pcol(nr) })), td(pct(nr), Object.assign({}, o, { color: pcol(nr) }))]; })(),
@@ -284,8 +290,12 @@ pres.addSection({ title: '로드 매출 하락 원인' });
     return { tags, lines };
   };
 
-  const PER = 5;
-  const pages = []; for (let i = 0; i < list.length; i += PER) pages.push(list.slice(i, i + PER));
+  // 쪽 나누기: 상세 원인 줄 수로 행 높이를 잡고, 바닥글(7.0in)과 안 겹치게 한 장에 담을 만큼만 (최대 5개)
+  const PER = 5, BUDGET = 7.0 - 1.35 - 0.42 - 0.08;
+  const rowHOf = x => Math.max(1.0, 0.16 * analyze(x).lines.length + 0.12);
+  const pages = []; { let cur = [], used = 0;
+    list.forEach(x => { const h = rowHOf(x); if (cur.length && (cur.length >= PER || used + h > BUDGET)) { pages.push(cur); cur = []; used = 0; } cur.push(x); used += h; });
+    if (cur.length) pages.push(cur); }
   if (!pages.length) pages.push([]);
   const hdr = [th('매장'), th('전년 동기간\n매출'), th('금주 매출\n(배달 제외)'), th('증감률'), th('원인 분류'), th('상세 원인 (데이터)'), th('담당자 분석')];
   pages.forEach((pg, pi) => {
@@ -304,7 +314,7 @@ pres.addSection({ title: '로드 매출 하락 원인' });
     });
     if (!body.length) body.push([td('해당 매장 없음', { align: 'center', colspan: 7 })]);
     s5.addTable([hdr, ...body], { x: 0.5, y: 1.35, w: 12.33, fontSize: 10.5, color: HEX.text, border: { type: 'solid', pt: 0.5, color: HEX.line },
-      colW: [1.15, 1.05, 1.05, 0.8, 1.35, 3.55, 3.38], rowH: [0.42, ...body.map(() => 1.0)], valign: 'middle', margin: [0.03, 0.08, 0.03, 0.08], objectName: '하락 원인 표' });
+      colW: [1.15, 1.05, 1.05, 0.8, 1.35, 3.55, 3.38], rowH: [0.42, ...(pg.length ? pg.map(rowHOf) : [1.0])], valign: 'middle', margin: [0.03, 0.08, 0.03, 0.08], objectName: '하락 원인 표' });
     s5.addNotes('원인 분류는 데이터로 자동 판정한 1차 분류입니다. 답례품 감소: 답례품 감소액이 전체 감소액의 절반 이상 / 전년 일회성 단체주문: 전년 특정일 매출이 평소의 2배 이상 / 로드 매출 감소: 답례품·사이드를 뺀 매출이 크게 감소. 전년 로드 매출에는 배달이 포함되어 있음(25년 배달 구분 불가).');
   });
 }
