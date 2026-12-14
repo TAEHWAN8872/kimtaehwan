@@ -8873,6 +8873,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
   '신메뉴': '신메뉴',
   '답례품': '답례품',
   '답례품&선물세트': '답례품',
+  '커피&음료': '커피',   // [2026-12-14] 커피 탭에 포함
   '포장류': '포장류',   // ← 신규 추가
 };
 
@@ -9128,7 +9129,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     return '기타';
   }
   
-const LIVE_PR_EXCLUDED_CATEGORIES = ['커피', '음료', '신메뉴', '포장류'];
+const LIVE_PR_EXCLUDED_CATEGORIES = ['신메뉴', '포장류']; // [2026-12-14] 커피·음료는 상품별 매출에 다시 포함
 // 신메뉴 키워드 — 배달앱에서 '[크리스마스메뉴] 멜팅 스노우볼 (NEW)'처럼 이름이 달라도 잡히게 (공백 무시)
 const LIVE_PR_NEW_KEYWORDS = ['멜팅'];
 function isLivePrNewMenuName_(name){
