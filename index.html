@@ -1186,6 +1186,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
     <div class="top-right">
       <span class="last-update" id="lastUpdate">데이터 로딩 중...</span>
       <button class="upload-btn" id="spkStatusBtn" onclick="window.openSpikeStatus()" style="border-color:#4ade80;color:#4ade80;cursor:pointer;">✅ 매출 변동 확인 현황</button>
+      <button class="upload-btn" onclick="window.openSpikeHistory()" style="border-color:#60a5fa;color:#93c5fd;cursor:pointer;">📅 매출 변동 지난 기록</button>
       <span class="login-chip" id="loginChip"></span>
       <button class="upload-btn" onclick="window.__bkLogout()" style="border-color:#f87171;color:#fca5a5;cursor:pointer;">로그아웃</button>
       <script>(function(){ var a = window.__AUTH; var c = document.getElementById('loginChip'); if (c) c.textContent = a ? ('👤 ' + (a.mgr || '관리자') + (a.mgr ? ' · 담당 매장만' : ' · 전체')) : ''; if (a && a.mgr) { var b = document.getElementById('spkStatusBtn'); if (b) b.style.display = 'none'; } })();</script>
@@ -20662,6 +20663,94 @@ document.addEventListener('keydown', function(ev){
     hideThisWeek(mgr, true);
     const card = el.closest('.spk-card'); card.style.display = 'none'; if(window.maybeCloseNoticeOverlay) window.maybeCloseNoticeOverlay();
   };
+  // ── 📅 매출 변동 지난 기록 (주차 → 요일별, 체크 없이 다시 보기) ──
+  const ymdAddC = (ymd, n) => { const d = new Date(Date.UTC(+ymd.slice(0,4), +ymd.slice(4,6)-1, +ymd.slice(6,8)+n)); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  const mondayOf = y => { const d = new Date(Date.UTC(+y.slice(0,4), +y.slice(4,6)-1, +y.slice(6,8))); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  const weekLabel = mon => { const d = new Date(Date.UTC(+mon.slice(0,4), +mon.slice(4,6)-1, +mon.slice(6,8))); const th = new Date(d); th.setUTCDate(d.getUTCDate()+3); const m = th.getUTCMonth()+1; const nth = Math.ceil(th.getUTCDate()/7); const sun = ymdAddC(mon,6); return `${m}월 ${nth}주차 (${+mon.slice(4,6)}/${+mon.slice(6,8)} ~ ${+sun.slice(4,6)}/${+sun.slice(6,8)})`; };
+  let HIST = { week: null, day: null, mgr: 'all' };
+  window.openSpikeHistory = async function(){
+    let ov = document.getElementById('spkHistOv');
+    if(!ov){
+      ov = document.createElement('div'); ov.id = 'spkHistOv';
+      ov.innerHTML = `<style>
+        #spkHistOv{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;}
+        #spkHistOv .sh-box{background:#0f1c2c;border:1px solid #1e3347;border-radius:16px;width:min(1080px,100%);padding:20px 22px 24px;color:#d7e6f5;}
+        #spkHistOv .sh-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 12px;}
+        #spkHistOv select{background:#0a1628;color:#e0f0ff;border:1px solid #1e3347;border-radius:8px;padding:7px 10px;font-size:13px;}
+        #spkHistOv .sh-days{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+        #spkHistOv .sh-day{flex:1;min-width:92px;background:#0a1628;border:1px solid #1e3347;border-radius:10px;padding:8px 6px;text-align:center;cursor:pointer;color:#9fc1de;font-size:12px;}
+        #spkHistOv .sh-day b{display:block;font-size:15px;color:#e0f0ff;margin:2px 0;}
+        #spkHistOv .sh-day.on{border-color:#60a5fa;background:#132a45;}
+        #spkHistOv .sh-day.off{opacity:.35;cursor:default;}
+        #spkHistOv .sh-mgr{border:1px solid #1e3347;border-radius:12px;margin-bottom:12px;overflow:hidden;}
+        #spkHistOv .sh-mh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#132537;padding:9px 12px;font-size:13px;}
+        #spkHistOv .sh-mh h4{margin:0;font-size:14px;color:#e0f0ff;}
+        #spkHistOv table{width:100%;border-collapse:collapse;font-size:12.5px;}
+        #spkHistOv td,#spkHistOv th{padding:6px 10px;border-bottom:1px solid #1a2d40;text-align:right;}
+        #spkHistOv th{color:#8aa6bf;font-weight:600;background:#0d1a29;}
+        #spkHistOv td.l,#spkHistOv th.l{text-align:left;}
+        #spkHistOv .ok{color:#4ade80;font-weight:700;}
+        #spkHistOv .no{color:#5f7d95;}
+      </style><div class="sh-box" onclick="event.stopPropagation()"></div>`;
+      ov.addEventListener('click', () => ov.remove());
+      document.body.appendChild(ov);
+    }
+    const box = ov.querySelector('.sh-box');
+    box.innerHTML = '<div style="padding:30px;text-align:center;color:#8aa6bf;">불러오는 중...</div>';
+    try{ DATA = await (await fetch(`${SPIKE_URL}?_=${Date.now()}`)).json(); }catch(e){ if(!DATA){ box.innerHTML = '<div style="padding:30px;">데이터를 불러오지 못했어요.</div>'; return; } }
+    const days = Object.keys(DATA.days || {}).sort();
+    if(!days.length){ box.innerHTML = '<div style="padding:30px;">기록이 아직 없어요.</div>'; return; }
+    const weeks = [...new Set(days.map(mondayOf))].sort().reverse();
+    if(!HIST.week || !weeks.includes(HIST.week)) HIST.week = weeks[0];
+    renderSpikeHistory(weeks);
+  };
+  async function renderSpikeHistory(weeks){
+    const box = document.querySelector('#spkHistOv .sh-box'); if(!box) return;
+    const mon = HIST.week, wdays = [...Array(7)].map((_,i) => ymdAddC(mon, i));
+    const avail = wdays.filter(d => DATA.days[d]);
+    if(!HIST.day || !wdays.includes(HIST.day) || !DATA.days[HIST.day]) HIST.day = avail[avail.length-1];
+    await loadChecks(mon, wdays[6]);
+    const info = DATA.days[HIST.day] || { stores: [], prevDate: '' };
+    const mgrs = MANAGERS.filter(m => HIST.mgr === 'all' || m === HIST.mgr);
+    const dayBtns = wdays.map(d => {
+      const inf = DATA.days[d]; const mine = inf ? inf.stores.filter(s => MANAGERS.includes(s.manager)) : [];
+      return `<div class="sh-day ${d===HIST.day?'on':''} ${inf?'':'off'}" ${inf?`onclick="window.__shDay('${d}')"`:''}>${'월화수목금토일'[wdays.indexOf(d)]}요일<b>${+d.slice(4,6)}/${+d.slice(6,8)}</b>${inf?`${mine.length}개 매장`:'기록 없음'}</div>`;
+    }).join('');
+    const sect = mgrs.map(m => {
+      const list = info.stores.filter(s => s.manager === m);
+      const done = list.filter(s => CHECKS.store[`${HIST.day}|${m}|${s.name}`]).length;
+      const dd = CHECKS.daily[`${HIST.day}|${m}`];
+      const rows = list.map(s => {
+        const ck = CHECKS.store[`${HIST.day}|${m}|${s.name}`];
+        const rate = s.net === 0 ? '<span class="no">매출 없음</span>' : `<span class="${s.rate>=0?'spk-up':'spk-down'}" style="font-weight:700;">${s.rate>=0?'▲':'▼'} ${Math.abs(s.rate).toFixed(1)}%</span>`;
+        return `<tr><td class="l">${esc(s.name)}</td><td>${fmt(s.net)}</td><td style="color:#8aa6bf;">${fmt(s.prev)}</td><td>${rate}</td><td style="color:#fbbf24;">${s.delivery?fmt(s.delivery):'-'}</td><td>${ck?`<span class="ok">✔ 확인</span>`:'<span class="no">-</span>'}</td></tr>`;
+      }).join('');
+      return `<div class="sh-mgr"><div class="sh-mh"><h4>${esc(m)}</h4>
+        <span>${list.length}개 매장</span>
+        <span style="color:#60a5fa;">▼ ${list.filter(s=>s.rate<0).length}</span><span style="color:#f87171;">▲ ${list.filter(s=>s.rate>0).length}</span>
+        <span style="margin-left:auto;">매장 확인 <b>${done}/${list.length}</b></span>
+        <span>${dd ? `<span class="ok">✅ 확인 완료 ${esc(dd.at)}</span>` : '<span class="no">확인 완료 안 함</span>'}</span></div>
+        ${list.length ? `<table><thead><tr><th class="l">매장</th><th>매출(배달 제외)</th><th>전년 같은 요일</th><th>증감</th><th>🛵 배달</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="padding:12px;color:#8aa6bf;font-size:12.5px;">±' + (DATA.threshold||20) + '% 이상 변동 매장이 없어요 👍</div>'}
+      </div>`;
+    }).join('');
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div><div style="font-size:18px;font-weight:800;color:#e0f0ff;">📅 매출 변동 지난 기록</div>
+        <div style="font-size:12px;color:#6b8fa8;margin-top:3px;">주차와 요일을 고르면 그날 알림창에 떴던 매장을 다시 볼 수 있어요 (보기 전용 · 체크는 알림창에서만)</div></div>
+        <button onclick="document.getElementById('spkHistOv').remove()" style="background:none;border:none;color:#8aa6bf;font-size:22px;cursor:pointer;">✕</button>
+      </div>
+      <div class="sh-top">
+        <select onchange="window.__shWeek(this.value)">${weeks.map(w => `<option value="${w}" ${w===HIST.week?'selected':''}>${weekLabel(w)}</option>`).join('')}</select>
+        ${MANAGERS.length > 1 ? `<select onchange="window.__shMgr(this.value)"><option value="all">담당자 전체</option>${MANAGERS.map(m => `<option value="${esc(m)}" ${m===HIST.mgr?'selected':''}>${esc(m)}</option>`).join('')}</select>` : ''}
+        <span style="font-size:12px;color:#8aa6bf;">${lab(HIST.day)} 매출(배달 제외) vs 전년 ${info.prevDate ? labY(info.prevDate) : '-'} · ±${DATA.threshold||20}% 이상</span>
+      </div>
+      <div class="sh-days">${dayBtns}</div>
+      ${sect}`;
+  }
+  window.__shWeek = w => { HIST.week = w; HIST.day = null; renderSpikeHistory([...new Set(Object.keys(DATA.days).map(mondayOf))].sort().reverse()); };
+  window.__shDay = d => { HIST.day = d; renderSpikeHistory([...new Set(Object.keys(DATA.days).map(mondayOf))].sort().reverse()); };
+  window.__shMgr = m => { HIST.mgr = m; renderSpikeHistory([...new Set(Object.keys(DATA.days).map(mondayOf))].sort().reverse()); };
+
   // 전체 알림 이번 주 끄기 (알림창 맨 위 버튼)
   window.__spkHideAllWeek = function(){
     const ok = confirm(`⚠ 매출 변동 알림창 6개를 이번 주(일요일까지) 이 PC에서 모두 띄우지 않을까요?\n\n· 끄려면 [확인]\n· 잘못 눌렀으면 [취소]\n\n다음 주 월요일에는 다시 자동으로 떠요.\n그 전에 다시 보려면 상단 '✅ 매출 변동 확인 현황' → '🔔 알림창 다시 열기'를 누르세요.`);

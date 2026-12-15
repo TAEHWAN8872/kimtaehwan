@@ -8,7 +8,7 @@ const path = require('path');
 const { kstDateString } = require('./lib');
 
 const THRESHOLD = Number(process.env.SPIKE_THRESHOLD || 20);
-const DAYS = Number(process.env.SPIKE_DAYS || 14);
+const DAYS = Number(process.env.SPIKE_DAYS || 42); // 6주치 (지난 기록 화면에서 주차별로 다시 보기)
 const ROOT = path.join(__dirname, '..');
 const live = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'live-daily.json'), 'utf8'));
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -26,6 +26,7 @@ const today = kstDateString(0);
 const out = { updatedAt: new Date().toISOString(), threshold: THRESHOLD, managers: [...new Set(data26.map((b) => b.manager))].sort(), days: {} };
 
 for (let k = 1; k <= DAYS; k++) {
+  if (ymdAdd(today, -k) < (process.env.SPIKE_FROM || '20261101')) break; // 기록 시작일 이전은 제외
   const d = ymdAdd(today, -k), p = ymdAdd(d, -364);
   const list = [];
   for (const s of Object.values(live.STORES || {})) {
