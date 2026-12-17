@@ -20845,7 +20845,9 @@ document.addEventListener('keydown', function(ev){
 #meltRaceOv .mr-ctrl input[type=range]{flex:1;min-width:160px;accent-color:#a78bfa;}
 #meltRaceOv .mr-track{position:relative;border-radius:12px;background:repeating-linear-gradient(90deg,#14263d 0 60px,#12223a 60px 120px);border:1px solid #23395a;overflow:hidden;}
 #meltRaceOv .mr-finish{position:absolute;top:0;bottom:0;right:132px;width:10px;background:repeating-linear-gradient(0deg,#fff 0 8px,#111 8px 16px);opacity:.75;z-index:1;}
-#meltRaceOv .mr-finish-lbl{position:absolute;top:2px;right:118px;font-size:11px;color:#fde68a;z-index:2;}
+#meltRaceOv .mr-finish-lbl{position:absolute;top:50%;right:113px;transform:translate(50%,-50%) rotate(90deg);font-size:16px;font-weight:900;letter-spacing:10px;color:#fde68a;text-shadow:0 1px 4px #000;z-index:4;white-space:nowrap;pointer-events:none;}
+#meltRaceOv .mr-lane{z-index:2;}
+#meltRaceOv .mr-runner{z-index:3;}
 #meltRaceOv .mr-lane{position:absolute;left:0;right:0;height:34px;display:flex;align-items:center;border-bottom:1px dashed rgba(255,255,255,.06);transition:transform .8s cubic-bezier(.3,.8,.3,1),opacity .6s;}
 #meltRaceOv .mr-rank{width:38px;text-align:center;font-weight:800;font-size:14px;color:#9fb6d3;flex-shrink:0;}
 #meltRaceOv .mr-name{width:150px;flex-shrink:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -20874,7 +20876,7 @@ document.addEventListener('keydown', function(ev){
 #meltRaceOv .mr-name,#meltRaceOv .mr-rank,#meltRaceOv .mr-qty,#meltRaceOv .mr-runner img{transition:font-size .5s,width .5s;}
 #meltRaceOv .mr-today{font-size:10px;color:#86efac;margin-left:4px;}
 #meltRaceOv .mr-note{font-size:11.5px;color:#7f99b8;margin-top:8px;}
-@media (max-width:760px){ #meltRaceOv .mr-name{width:96px;} #meltRaceOv .mr-run{margin-right:96px;} #meltRaceOv .mr-qty{right:-92px;width:86px;} #meltRaceOv .mr-finish{right:96px;} #meltRaceOv .mr-finish-lbl{right:82px;} }
+@media (max-width:760px){ #meltRaceOv .mr-name{width:96px;} #meltRaceOv .mr-run{margin-right:96px;} #meltRaceOv .mr-qty{right:-92px;width:86px;} #meltRaceOv .mr-finish{right:96px;} #meltRaceOv .mr-finish-lbl{right:78px;} }
 @media (prefers-reduced-motion: reduce){ #meltRaceOv .mr-lane,#meltRaceOv .mr-runner,#meltRaceOv .mr-trail{transition:none;} #meltRaceOv.playing .mr-runner img{animation:none;} }
 </style>
 <script>
@@ -20959,7 +20961,7 @@ document.addEventListener('keydown', function(ev){
       }
       lane.classList.toggle('top1', r === 0); lane.classList.toggle('top2', r === 1); lane.classList.toggle('top3', r === 2);
       lane.querySelector('.mr-rank').textContent = r < 3 ? ['🥇','🥈','🥉'][r] : (r + 1);
-      const pct = Math.max(2, x.v / scaleMax * 100);
+      const pct = Math.max(2, x.v / scaleMax * 96); // 1위 캐릭터가 결승선 바로 앞에 서도록
       lane.querySelector('.mr-runner').style.left = `calc(${pct}% - 16px)`;
       lane.querySelector('.mr-trail').style.width = `calc(${pct}% - 16px)`;
       lane.querySelector('.mr-qty').innerHTML = `${x.v.toLocaleString('ko-KR')}개${x.t ? `<span class="mr-today">+${x.t}</span>` : ''}`;
@@ -20986,7 +20988,7 @@ document.addEventListener('keydown', function(ev){
         <span class="mr-sub" style="font-size:12px;color:#8fa9c7;"></span>
         <button style="margin-left:auto;background:none;border:none;color:#9fb6d3;font-size:22px;cursor:pointer;" data-act="close">✕</button></div>
       <div class="mr-ctrl"><button data-mode="official">🏆 공식 경주 (${md(OFFICIAL_START)}~)</button><button data-mode="all">연습 경주 (전체 12/1~)</button><span style="width:10px;"></span><button data-act="play">▶ 재생</button><button data-act="restart">⏮ 처음부터</button><button data-act="end">⏭ 오늘</button><input type="range" min="0" value="0" aria-label="날짜"></div>
-      <div class="mr-track" style="height:${TRACK_H}px;"><div class="mr-finish"></div><div class="mr-finish-lbl">🏁</div></div>
+      <div class="mr-track" style="height:${TRACK_H}px;"><div class="mr-finish"></div><div class="mr-finish-lbl">FINISH</div></div>
       <div class="mr-note"></div></div>`;
     ov.addEventListener('click', () => { stop(); ov.remove(); });
     document.body.appendChild(ov);
