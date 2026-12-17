@@ -1905,12 +1905,13 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
         <div class="tabs" id="menuMonthTabs" style="margin-bottom:0;"></div>
       </div>
     </div>
-    <!-- AI 자동 인사이트 (탭 4줄과 같은 높이의 우측 패널) -->
-    <div id="ai-insight-wrap" class="ai-insight-panel" style="background:linear-gradient(135deg,#0d1e30,#111e2e);border:0.5px solid #2a5a8a;border-radius:12px;padding:12px 16px;overflow-y:auto;">
-      <div style="font-size:11px;color:#7eb8e8;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
-        ✨ AI 매출 인사이트
+    <!-- 멜팅스노우볼 마라톤 경주 (기존 AI 매출 인사이트 자리) -->
+    <div id="ai-insight-wrap" class="ai-insight-panel melt-race-card" onclick="window.openMeltRace()" title="눌러서 경주 보기" style="background:linear-gradient(135deg,#1a1430,#0f1e33);border:0.5px solid #6d5bd0;border-radius:12px;padding:12px 16px;cursor:pointer;position:relative;overflow:hidden;">
+      <div style="font-size:12px;color:#c4b5fd;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+        🏃 멜팅스노우볼 마라톤 경주 <span style="margin-left:auto;font-size:10.5px;color:#a5b4fc;font-weight:600;">▶ 눌러서 경주 보기</span>
       </div>
-      <div id="ai-insight-box" style="font-size:11px;color:#c8dff0;line-height:1.5;"></div>
+      <div id="meltRaceMini" style="font-size:11.5px;color:#e0e7ff;line-height:1.7;">불러오는 중...</div>
+      <img src="assets/login-mascot.png" alt="" style="position:absolute;right:10px;bottom:6px;width:54px;opacity:.9;pointer-events:none;">
     </div>
   </div>
 
@@ -20829,6 +20830,146 @@ document.addEventListener('keydown', function(ev){
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+<!-- ===== 멜팅스노우볼 마라톤 경주 ===== -->
+<style>
+#meltRaceOv{position:fixed;inset:0;z-index:9600;background:rgba(5,10,20,.82);display:flex;align-items:flex-start;justify-content:center;padding:18px 12px;overflow:auto;}
+#meltRaceOv .mr-box{width:min(1180px,100%);background:linear-gradient(180deg,#101a2c,#0b1422);border:1px solid #2b3f5c;border-radius:16px;padding:16px 18px 18px;color:#e0ecf8;box-shadow:0 30px 80px rgba(0,0,0,.6);}
+#meltRaceOv .mr-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+#meltRaceOv .mr-title{font-size:19px;font-weight:800;}
+#meltRaceOv .mr-day{font-size:13px;color:#fcd34d;font-weight:700;background:#2a2410;border:1px solid #6b5a1a;border-radius:999px;padding:3px 12px;}
+#meltRaceOv .mr-ctrl{display:flex;align-items:center;gap:8px;margin:12px 0 10px;flex-wrap:wrap;}
+#meltRaceOv .mr-ctrl button{background:#1d2f48;border:1px solid #35537a;color:#e0ecf8;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;}
+#meltRaceOv .mr-ctrl button.on{background:#7c3aed;border-color:#a78bfa;}
+#meltRaceOv .mr-ctrl input[type=range]{flex:1;min-width:160px;accent-color:#a78bfa;}
+#meltRaceOv .mr-track{position:relative;border-radius:12px;background:repeating-linear-gradient(90deg,#14263d 0 60px,#12223a 60px 120px);border:1px solid #23395a;overflow:hidden;}
+#meltRaceOv .mr-finish{position:absolute;top:0;bottom:0;right:132px;width:10px;background:repeating-linear-gradient(0deg,#fff 0 8px,#111 8px 16px);opacity:.75;z-index:1;}
+#meltRaceOv .mr-finish-lbl{position:absolute;top:2px;right:118px;font-size:11px;color:#fde68a;z-index:2;}
+#meltRaceOv .mr-lane{position:absolute;left:0;right:0;height:34px;display:flex;align-items:center;border-bottom:1px dashed rgba(255,255,255,.06);transition:transform .8s cubic-bezier(.3,.8,.3,1),opacity .6s;}
+#meltRaceOv .mr-rank{width:38px;text-align:center;font-weight:800;font-size:14px;color:#9fb6d3;flex-shrink:0;}
+#meltRaceOv .mr-name{width:150px;flex-shrink:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#meltRaceOv .mr-name small{display:block;font-size:10px;color:#7f99b8;}
+#meltRaceOv .mr-run{position:relative;flex:1;height:100%;margin-right:132px;}
+#meltRaceOv .mr-trail{position:absolute;left:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:linear-gradient(90deg,rgba(167,139,250,0),rgba(167,139,250,.75));transition:width .8s cubic-bezier(.3,.8,.3,1);}
+#meltRaceOv .mr-runner{position:absolute;top:50%;transform:translate(-50%,-50%);transition:left .8s cubic-bezier(.3,.8,.3,1);display:flex;align-items:center;gap:4px;white-space:nowrap;}
+#meltRaceOv .mr-runner img{width:30px;height:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));}
+#meltRaceOv.playing .mr-runner img{animation:mrBob .32s ease-in-out infinite alternate;}
+@keyframes mrBob{from{transform:translateY(2px) rotate(-6deg);}to{transform:translateY(-3px) rotate(6deg);}}
+#meltRaceOv .mr-qty{position:absolute;right:-124px;width:116px;top:50%;transform:translateY(-50%);font-size:12.5px;font-weight:700;color:#fde68a;text-align:right;font-variant-numeric:tabular-nums;}
+#meltRaceOv .mr-qty small{font-size:10.5px;color:#8fa9c7;font-weight:600;}
+#meltRaceOv .mr-lane.top1 .mr-rank{color:#fbbf24;} #meltRaceOv .mr-lane.top2 .mr-rank{color:#e5e7eb;} #meltRaceOv .mr-lane.top3 .mr-rank{color:#d97706;}
+#meltRaceOv .mr-lane.top1{background:rgba(251,191,36,.07);}
+#meltRaceOv .mr-today{font-size:10px;color:#86efac;margin-left:4px;}
+#meltRaceOv .mr-note{font-size:11.5px;color:#7f99b8;margin-top:8px;}
+@media (max-width:760px){ #meltRaceOv .mr-name{width:96px;} #meltRaceOv .mr-run{margin-right:96px;} #meltRaceOv .mr-qty{right:-92px;width:86px;} #meltRaceOv .mr-finish{right:96px;} #meltRaceOv .mr-finish-lbl{right:82px;} }
+@media (prefers-reduced-motion: reduce){ #meltRaceOv .mr-lane,#meltRaceOv .mr-runner,#meltRaceOv .mr-trail{transition:none;} #meltRaceOv.playing .mr-runner img{animation:none;} }
+</style>
+<script>
+(function(){
+  const URL_ = 'https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/new-menu.json';
+  const TOP = 20, LANE = 34, STEP_MS = 1100;
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const md = y => `${+y.slice(4,6)}/${+y.slice(6,8)}`;
+  const addDay = (y, n) => { const d = new Date(Date.UTC(+y.slice(0,4), +y.slice(4,6)-1, +y.slice(6,8)+n)); return d.toISOString().slice(0,10).replace(/-/g,''); };
+  let RACE = null, idx = 0, timer = null;
+
+  async function load(){
+    if (RACE) return RACE;
+    const j = await (await fetch(URL_ + '?_=' + Date.now())).json();
+    const m = (j.menus || []).find(x => String(x.name).indexOf('멜팅') > -1) || (j.menus || [])[0];
+    if (!m) throw new Error('no menu');
+    const d26 = window.__BK_D26 || [];
+    const nrm = n => String(n || '').replace(/\s+/g, '').replace('복호두', '');
+    const mgr = {}; d26.forEach(b => { mgr[nrm(b.name)] = b.manager; });
+    let last = m.start;
+    Object.values(m.stores || {}).forEach(s => Object.keys(s.days || {}).forEach(d => { if (d > last) last = d; }));
+    const days = []; for (let d = m.start; d <= last; d = addDay(d, 1)) days.push(d);
+    const stores = Object.entries(m.stores || {}).map(([code, s]) => {
+      let c = 0; const cum = days.map(d => (c += Number(((s.days || {})[d] || [0])[0]) || 0));
+      const daily = days.map(d => Number(((s.days || {})[d] || [0])[0]) || 0);
+      return { code, name: s.name, mgr: (mgr[nrm(s.name)] || '').replace(/ .*/, ''), cum, daily };
+    });
+    RACE = { days, stores, max: Math.max(1, ...stores.map(s => s.cum[s.cum.length-1])) };
+    return RACE;
+  }
+  function standings(i){
+    return RACE.stores.map(s => ({ s, v: s.cum[i], t: s.daily[i] })).filter(x => x.v > 0)
+      .sort((a, b) => b.v - a.v || a.s.name.localeCompare(b.s.name, 'ko'));
+  }
+  // 첫 화면 카드: 현재 1~3위
+  async function mini(){
+    const el = document.getElementById('meltRaceMini'); if (!el) return;
+    try {
+      await load(); const i = RACE.days.length - 1, st = standings(i);
+      el.innerHTML = `<div style="color:#a5b4fc;font-size:10.5px;margin-bottom:2px;">${md(RACE.days[0])} 출발 · ${i+1}일차 (${md(RACE.days[i])}) 누적 판매 기준</div>`
+        + st.slice(0, 3).map((x, k) => `<div>${['🥇','🥈','🥉'][k]} <b>${esc(x.s.name)}</b> <span style="color:#8fa9c7;">${esc(x.s.mgr)}</span> · <b style="color:#fde68a;">${x.v.toLocaleString('ko-KR')}개</b></div>`).join('')
+        + `<div style="color:#8fa9c7;font-size:10.5px;margin-top:2px;">참가 ${st.length}개 매장 · 1~${TOP}위 경주 보기 ▶</div>`;
+    } catch(e) { el.textContent = '판매 데이터를 불러오지 못했어요'; }
+  }
+
+  function render(animate){
+    const box = document.querySelector('#meltRaceOv .mr-track'); if (!box) return;
+    const st = standings(idx), top = st.slice(0, TOP), d = RACE.days[idx];
+    document.querySelector('#meltRaceOv .mr-day').textContent = `${idx+1}일차 · ${md(d)}`;
+    document.querySelector('#meltRaceOv input[type=range]').value = idx;
+    const scaleMax = Math.max(1, top.length ? top[0].v : 1); // 그날 1위가 결승선
+    const seen = new Set();
+    top.forEach((x, r) => {
+      seen.add(x.s.code);
+      let lane = box.querySelector(`.mr-lane[data-code="${x.s.code}"]`);
+      if (!lane) {
+        lane = document.createElement('div'); lane.className = 'mr-lane'; lane.dataset.code = x.s.code;
+        lane.innerHTML = `<div class="mr-rank"></div><div class="mr-name"></div><div class="mr-run"><div class="mr-trail"></div><div class="mr-runner"><img src="assets/login-mascot.png" alt=""></div><div class="mr-qty"></div></div>`;
+        lane.style.transform = `translateY(${TOP * LANE}px)`; lane.style.opacity = '0';
+        box.appendChild(lane);
+        lane.querySelector('.mr-name').innerHTML = `${esc(x.s.name)}<small>${esc(x.s.mgr)}</small>`;
+        lane.getBoundingClientRect();
+      }
+      lane.classList.toggle('top1', r === 0); lane.classList.toggle('top2', r === 1); lane.classList.toggle('top3', r === 2);
+      lane.querySelector('.mr-rank').textContent = r < 3 ? ['🥇','🥈','🥉'][r] : (r + 1);
+      const pct = Math.max(2, x.v / scaleMax * 100);
+      lane.querySelector('.mr-runner').style.left = `calc(${pct}% - 16px)`;
+      lane.querySelector('.mr-trail').style.width = `calc(${pct}% - 16px)`;
+      lane.querySelector('.mr-qty').innerHTML = `${x.v.toLocaleString('ko-KR')}개${x.t ? `<span class="mr-today">+${x.t}</span>` : ''}`;
+      lane.style.transform = `translateY(${r * LANE}px)`; lane.style.opacity = '1';
+      if (!animate) { lane.style.transition = 'none'; lane.getBoundingClientRect(); lane.style.transition = ''; }
+    });
+    box.querySelectorAll('.mr-lane').forEach(l => { if (!seen.has(l.dataset.code)) { l.style.transform = `translateY(${TOP * LANE}px)`; l.style.opacity = '0'; setTimeout(() => { if (l.style.opacity === '0') l.remove(); }, 700); } });
+    const tot = st.reduce((a, x) => a + x.v, 0);
+    document.querySelector('#meltRaceOv .mr-note').textContent = `참가 ${st.length}개 매장 · 전체 누적 ${tot.toLocaleString('ko-KR')}개 · 막대 끝(결승선) = 그날의 1위 기록 · 초록 숫자는 그날 판매량`;
+  }
+  function stop(){ clearInterval(timer); timer = null; const ov = document.getElementById('meltRaceOv'); if (ov) { ov.classList.remove('playing'); ov.querySelector('[data-act=play]').textContent = '▶ 재생'; ov.querySelector('[data-act=play]').classList.remove('on'); } }
+  function play(){
+    const ov = document.getElementById('meltRaceOv'); if (!ov) return;
+    if (idx >= RACE.days.length - 1) { idx = 0; render(false); }
+    ov.classList.add('playing'); const b = ov.querySelector('[data-act=play]'); b.textContent = '⏸ 멈춤'; b.classList.add('on');
+    timer = setInterval(() => { if (idx >= RACE.days.length - 1) { stop(); return; } idx++; render(true); }, STEP_MS);
+  }
+  window.openMeltRace = async function(){
+    let ov = document.getElementById('meltRaceOv');
+    if (ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'meltRaceOv';
+    ov.innerHTML = `<div class="mr-box" onclick="event.stopPropagation()">
+      <div class="mr-head"><span class="mr-title">🏃 멜팅스노우볼 마라톤 경주</span><span class="mr-day">—</span>
+        <span style="font-size:12px;color:#8fa9c7;">출시일부터 매장별 누적 판매량 · 1~${TOP}위</span>
+        <button style="margin-left:auto;background:none;border:none;color:#9fb6d3;font-size:22px;cursor:pointer;" data-act="close">✕</button></div>
+      <div class="mr-ctrl"><button data-act="play">▶ 재생</button><button data-act="restart">⏮ 처음부터</button><button data-act="end">⏭ 오늘</button><input type="range" min="0" value="0" aria-label="날짜"></div>
+      <div class="mr-track" style="height:${TOP * LANE}px;"><div class="mr-finish"></div><div class="mr-finish-lbl">🏁</div></div>
+      <div class="mr-note"></div></div>`;
+    ov.addEventListener('click', () => { stop(); ov.remove(); });
+    document.body.appendChild(ov);
+    ov.querySelector('[data-act=close]').onclick = () => { stop(); ov.remove(); };
+    try { await load(); } catch(e) { ov.querySelector('.mr-track').innerHTML = '<div style="padding:30px;text-align:center;color:#8fa9c7;">판매 데이터를 불러오지 못했어요</div>'; return; }
+    const rg = ov.querySelector('input[type=range]'); rg.max = RACE.days.length - 1;
+    rg.oninput = () => { stop(); idx = +rg.value; render(true); };
+    ov.querySelector('[data-act=play]').onclick = () => timer ? stop() : play();
+    ov.querySelector('[data-act=restart]').onclick = () => { stop(); idx = 0; render(false); play(); };
+    ov.querySelector('[data-act=end]').onclick = () => { stop(); idx = RACE.days.length - 1; render(true); };
+    idx = 0; render(false);
+    setTimeout(play, 500);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mini); else mini();
 })();
 </script>
 </body>
