@@ -20869,28 +20869,36 @@ document.addEventListener('keydown', function(ev){
 (function(){
   const URL_ = 'https://raw.githubusercontent.com/TAEHWAN8872/bokhodu-dashboard/main/data/new-menu.json';
   const TOP = 20, LANE = 34, STEP_MS = 1100;
+  const OFFICIAL_START = '20261221'; // 🏆 공식 경주(우승자 선정) 기록 측정 시작일
+  const kstToday = () => new Date(Date.now() + 9*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+  let MODE = kstToday() >= OFFICIAL_START ? 'official' : 'all', RAW = null;
   const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const md = y => `${+y.slice(4,6)}/${+y.slice(6,8)}`;
   const addDay = (y, n) => { const d = new Date(Date.UTC(+y.slice(0,4), +y.slice(4,6)-1, +y.slice(6,8)+n)); return d.toISOString().slice(0,10).replace(/-/g,''); };
   let RACE = null, idx = 0, timer = null;
 
   async function load(){
-    if (RACE) return RACE;
-    const j = await (await fetch(URL_ + '?_=' + Date.now())).json();
-    const m = (j.menus || []).find(x => String(x.name).indexOf('멜팅') > -1) || (j.menus || [])[0];
-    if (!m) throw new Error('no menu');
+    if (!RAW) {
+      const j = await (await fetch(URL_ + '?_=' + Date.now())).json();
+      RAW = (j.menus || []).find(x => String(x.name).indexOf('멜팅') > -1) || (j.menus || [])[0];
+      if (!RAW) throw new Error('no menu');
+    }
+    return build(MODE === 'official' ? OFFICIAL_START : RAW.start);
+  }
+  function build(start){
+    const m = RAW;
     const d26 = window.__BK_D26 || [];
     const nrm = n => String(n || '').replace(/\s+/g, '').replace('복호두', '');
     const mgr = {}; d26.forEach(b => { mgr[nrm(b.name)] = b.manager; });
     let last = m.start;
     Object.values(m.stores || {}).forEach(s => Object.keys(s.days || {}).forEach(d => { if (d > last) last = d; }));
-    const days = []; for (let d = m.start; d <= last; d = addDay(d, 1)) days.push(d);
+    const days = []; for (let d = start; d <= last; d = addDay(d, 1)) days.push(d);
     const stores = Object.entries(m.stores || {}).map(([code, s]) => {
       let c = 0; const cum = days.map(d => (c += Number(((s.days || {})[d] || [0])[0]) || 0));
       const daily = days.map(d => Number(((s.days || {})[d] || [0])[0]) || 0);
       return { code, name: s.name, mgr: (mgr[nrm(s.name)] || '').replace(/ .*/, ''), cum, daily };
     });
-    RACE = { days, stores, max: Math.max(1, ...stores.map(s => s.cum[s.cum.length-1])) };
+    RACE = { start, days, stores, max: Math.max(1, ...stores.map(s => s.cum[s.cum.length-1] || 0)) };
     return RACE;
   }
   function standings(i){
@@ -20901,15 +20909,22 @@ document.addEventListener('keydown', function(ev){
   async function mini(){
     const el = document.getElementById('meltRaceMini'); if (!el) return;
     try {
-      await load(); const i = RACE.days.length - 1, st = standings(i);
-      el.innerHTML = `<div style="color:#a5b4fc;font-size:10.5px;margin-bottom:2px;">${md(RACE.days[0])} 출발 · ${i+1}일차 (${md(RACE.days[i])}) 누적 판매 기준</div>`
+      await load();
+      if (!RACE.days.length) { // 공식 경주 출발 전
+        const dd = Math.round((Date.UTC(+OFFICIAL_START.slice(0,4), +OFFICIAL_START.slice(4,6)-1, +OFFICIAL_START.slice(6,8)) - Date.UTC(+kstToday().slice(0,4), +kstToday().slice(4,6)-1, +kstToday().slice(6,8))) / 864e5);
+        el.innerHTML = `<div>🏆 <b>공식 경주</b>는 <b style="color:#fde68a;">${md(OFFICIAL_START)} 출발</b> (D-${dd})</div><div style="color:#8fa9c7;font-size:10.5px;">그날부터 판매량으로 우승자를 정해요 · 연습 경주(12/1~) 보기 ▶</div>`;
+        return;
+      }
+      const i = RACE.days.length - 1, st = standings(i);
+      el.innerHTML = `<div style="color:#a5b4fc;font-size:10.5px;margin-bottom:2px;">${MODE === 'official' ? '🏆 공식 경주 · ' : ''}${md(RACE.days[0])} 출발 · ${i+1}일차 (${md(RACE.days[i])}) 누적 판매 기준</div>`
         + st.slice(0, 3).map((x, k) => `<div>${['🥇','🥈','🥉'][k]} <b>${esc(x.s.name)}</b> <span style="color:#8fa9c7;">${esc(x.s.mgr)}</span> · <b style="color:#fde68a;">${x.v.toLocaleString('ko-KR')}개</b></div>`).join('')
-        + `<div style="color:#8fa9c7;font-size:10.5px;margin-top:2px;">참가 ${st.length}개 매장 · 1~${TOP}위 경주 보기 ▶</div>`;
+        + `<div style="color:#8fa9c7;font-size:10.5px;margin-top:2px;">참가 ${st.length}개 매장 · 1~${TOP}위 경주 보기 ▶</div>`
+        + (kstToday() < OFFICIAL_START ? `<div style="color:#fde68a;font-size:10.5px;">🏆 공식 경주(우승자 선정)는 ${md(OFFICIAL_START)} 출발 · D-${Math.round((Date.UTC(+OFFICIAL_START.slice(0,4), +OFFICIAL_START.slice(4,6)-1, +OFFICIAL_START.slice(6,8)) - Date.UTC(+kstToday().slice(0,4), +kstToday().slice(4,6)-1, +kstToday().slice(6,8))) / 864e5)}</div>` : '');
     } catch(e) { el.textContent = '판매 데이터를 불러오지 못했어요'; }
   }
 
   function render(animate){
-    const box = document.querySelector('#meltRaceOv .mr-track'); if (!box) return;
+    const box = document.querySelector('#meltRaceOv .mr-track'); if (!box || !RACE || !RACE.days.length) return;
     const st = standings(idx), top = st.slice(0, TOP), d = RACE.days[idx];
     document.querySelector('#meltRaceOv .mr-day').textContent = `${idx+1}일차 · ${md(d)}`;
     document.querySelector('#meltRaceOv input[type=range]').value = idx;
@@ -20941,7 +20956,7 @@ document.addEventListener('keydown', function(ev){
   }
   function stop(){ clearInterval(timer); timer = null; const ov = document.getElementById('meltRaceOv'); if (ov) { ov.classList.remove('playing'); ov.querySelector('[data-act=play]').textContent = '▶ 재생'; ov.querySelector('[data-act=play]').classList.remove('on'); } }
   function play(){
-    const ov = document.getElementById('meltRaceOv'); if (!ov) return;
+    const ov = document.getElementById('meltRaceOv'); if (!ov || !RACE || !RACE.days.length) return;
     if (idx >= RACE.days.length - 1) { idx = 0; render(false); }
     ov.classList.add('playing'); const b = ov.querySelector('[data-act=play]'); b.textContent = '⏸ 멈춤'; b.classList.add('on');
     timer = setInterval(() => { if (idx >= RACE.days.length - 1) { stop(); return; } idx++; render(true); }, STEP_MS);
@@ -20952,22 +20967,40 @@ document.addEventListener('keydown', function(ev){
     ov = document.createElement('div'); ov.id = 'meltRaceOv';
     ov.innerHTML = `<div class="mr-box" onclick="event.stopPropagation()">
       <div class="mr-head"><span class="mr-title">🏃 멜팅스노우볼 마라톤 경주</span><span class="mr-day">—</span>
-        <span style="font-size:12px;color:#8fa9c7;">출시일부터 매장별 누적 판매량 · 1~${TOP}위</span>
+        <span class="mr-sub" style="font-size:12px;color:#8fa9c7;"></span>
         <button style="margin-left:auto;background:none;border:none;color:#9fb6d3;font-size:22px;cursor:pointer;" data-act="close">✕</button></div>
-      <div class="mr-ctrl"><button data-act="play">▶ 재생</button><button data-act="restart">⏮ 처음부터</button><button data-act="end">⏭ 오늘</button><input type="range" min="0" value="0" aria-label="날짜"></div>
+      <div class="mr-ctrl"><button data-mode="official">🏆 공식 경주 (${md(OFFICIAL_START)}~)</button><button data-mode="all">연습 경주 (전체 12/1~)</button><span style="width:10px;"></span><button data-act="play">▶ 재생</button><button data-act="restart">⏮ 처음부터</button><button data-act="end">⏭ 오늘</button><input type="range" min="0" value="0" aria-label="날짜"></div>
       <div class="mr-track" style="height:${TOP * LANE}px;"><div class="mr-finish"></div><div class="mr-finish-lbl">🏁</div></div>
       <div class="mr-note"></div></div>`;
     ov.addEventListener('click', () => { stop(); ov.remove(); });
     document.body.appendChild(ov);
     ov.querySelector('[data-act=close]').onclick = () => { stop(); ov.remove(); };
-    try { await load(); } catch(e) { ov.querySelector('.mr-track').innerHTML = '<div style="padding:30px;text-align:center;color:#8fa9c7;">판매 데이터를 불러오지 못했어요</div>'; return; }
-    const rg = ov.querySelector('input[type=range]'); rg.max = RACE.days.length - 1;
+    const setMode = async (mode) => {
+      stop(); MODE = mode;
+      ov.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === MODE));
+      try { await load(); } catch(e) { ov.querySelector('.mr-track').innerHTML = '<div style="padding:30px;text-align:center;color:#8fa9c7;">판매 데이터를 불러오지 못했어요</div>'; return false; }
+      ov.querySelector('.mr-sub').textContent = MODE === 'official'
+        ? `${md(OFFICIAL_START)}부터 누적 판매량으로 우승자를 정해요 · 1~${TOP}위`
+        : `출시일(${md(RAW.start)})부터 매장별 누적 판매량 · 1~${TOP}위`;
+      const tr = ov.querySelector('.mr-track'); tr.querySelectorAll('.mr-lane,.mr-wait').forEach(n => n.remove());
+      const rg = ov.querySelector('input[type=range]'); rg.max = Math.max(0, RACE.days.length - 1);
+      if (!RACE.days.length) {
+        ov.querySelector('.mr-day').textContent = `${md(OFFICIAL_START)} 출발 예정`;
+        const w = document.createElement('div'); w.className = 'mr-wait';
+        w.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#c4d5ea;font-size:15px;z-index:3;';
+        w.innerHTML = `<img src="assets/login-mascot.png" alt="" style="width:90px;"><b>🏆 공식 경주는 ${md(OFFICIAL_START)}에 출발해요</b><span style="font-size:12.5px;color:#8fa9c7;">그날 판매분부터 기록을 재요. 지금은 연습 경주를 볼 수 있어요.</span>`;
+        tr.appendChild(w); ov.querySelector('.mr-note').textContent = '';
+        return false;
+      }
+      idx = 0; render(false); return true;
+    };
+    ov.querySelectorAll('[data-mode]').forEach(b => b.onclick = async () => { if (await setMode(b.dataset.mode)) setTimeout(play, 400); });
+    const rg = ov.querySelector('input[type=range]');
     rg.oninput = () => { stop(); idx = +rg.value; render(true); };
     ov.querySelector('[data-act=play]').onclick = () => timer ? stop() : play();
     ov.querySelector('[data-act=restart]').onclick = () => { stop(); idx = 0; render(false); play(); };
     ov.querySelector('[data-act=end]').onclick = () => { stop(); idx = RACE.days.length - 1; render(true); };
-    idx = 0; render(false);
-    setTimeout(play, 500);
+    if (await setMode(MODE)) setTimeout(play, 500);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mini); else mini();
 })();
