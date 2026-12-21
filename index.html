@@ -1218,7 +1218,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       <div class="live-subtab" id="liveSubTab-period" onclick="window.switchLiveSubTab('period')">📅 기간별 매출</div>
       <div class="live-subtab" id="liveSubTab-product" onclick="window.switchLiveSubTab('product')">🏷️ 상품별 매출</div>
       <div class="live-subtab" id="liveSubTab-hour" onclick="window.switchLiveSubTab('hour')">⏰ 시간대별 매출</div>
-      <div class="live-subtab" id="liveSubTab-summary" onclick="window.switchLiveSubTab('summary')">🧮 매출정리</div>
+      <div class="live-subtab" id="liveSubTab-summary" onclick="window.switchLiveSubTab('summary')">🛵 배달매출</div>
       <div id="meltingChip" class="melt-chip" onclick="window.toggleMeltingPop_(event)" title="클릭하면 판매 매장 1~5위를 볼 수 있어요">🆕 멜팅스노우볼 <span class="melt-dim">불러오는 중…</span></div>
     </div>
     <div id="meltingPop" class="melt-pop" style="display:none;"></div>
@@ -1477,7 +1477,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
         <span id="liveSmUpdatedAt" class="live-updated-at"></span>
       </div>
       <div id="liveSmLoading" class="live-loading" style="display:none;">
-        <span class="spin"></span>매출정리 데이터를 가져오는 중입니다...
+        <span class="spin"></span>배달매출 데이터를 가져오는 중입니다...
       </div>
       <div id="liveSmTableWrap"></div>
     </div>
@@ -7383,7 +7383,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     else downloadLiveTableExcel_('product', '상품별매출', '상품별매출');
   };
   window.downloadLiveSummaryExcel = function(){
-    downloadLiveTableExcel_('summary', '매출정리', '매출정리');
+    downloadLiveTableExcel_('summary', '배달매출', '배달매출');
   };
 
   // ══════════════════════════════════════════════════════════
