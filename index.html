@@ -1621,27 +1621,12 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       </div>
       <div id="royaltyFormMsg" style="font-size:10px;color:#e05555;margin-top:6px;display:none;"></div>
       <details id="royaltyBulk" style="margin-top:12px;border-top:1px dashed #2a4a6a;padding-top:10px;">
-        <summary style="cursor:pointer;font-size:12px;color:#7eb8e8;font-weight:700;">📋 여러 매장 한 번에 등록 (엑셀 양식 업로드 · 붙여넣기)</summary>
+        <summary style="cursor:pointer;font-size:12px;color:#7eb8e8;font-weight:700;">📋 여러 매장 한 번에 등록 (엑셀 양식 업로드)</summary>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px;padding:10px;background:#0f2236;border:0.5px solid #2a5a8a;border-radius:8px;">
           <b style="font-size:11.5px;color:#e0f0ff;">엑셀로 한 번에:</b>
           <a href="assets/royalty_unpaid_template.xlsx" download="로열티_미입금_등록양식.xlsx" style="padding:7px 12px;background:#1a3a5c;border:1px solid #7eb8e8;border-radius:7px;color:#7eb8e8;font-size:11px;font-weight:700;text-decoration:none;">📥 ① 엑셀 양식 받기</a>
           <label style="padding:7px 12px;background:#14532d;border:1px solid #4ade80;border-radius:7px;color:#bbf7d0;font-size:11px;font-weight:700;cursor:pointer;">📤 ② 작성한 엑셀 업로드<input type="file" accept=".xlsx,.xls,.csv" onchange="window.royaltyBulkUpload(this)" style="display:none;"></label>
           <span style="font-size:10.5px;color:#8fa9c7;">양식: 매장명 · 미입금 월 · 금액 · 메모 → 올리면 아래에 미리보기가 떠요</span>
-        </div>
-        <div style="font-size:10.5px;color:#6b8fa8;margin:8px 0 0;">또는 아래 칸에 직접 붙여넣기 ↓</div>
-        <div style="font-size:10.5px;color:#8fa9c7;margin:8px 0 6px;line-height:1.6;">
-          엑셀에서 <b>매장명</b> 열(필요하면 <b>금액</b>, <b>메모</b> 열까지)을 그대로 복사해서 아래 칸에 붙여넣으세요. 한 줄에 한 매장이에요.<br>
-          '복호두(○○점N)'처럼 물류·정산 파일 이름이어도 자동으로 현황판 매장명에 맞춰요. 금액에 쉼표·'원'이 있어도 괜찮아요.
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
-          <textarea id="royaltyBulkText" rows="6" placeholder="예)&#10;강남역점	150000	12월분&#10;복호두(산본점N)	120,000원&#10;대치점" style="flex:2;min-width:260px;box-sizing:border-box;padding:8px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11.5px;outline:none;font-family:inherit;"></textarea>
-          <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;">
-            <div style="font-size:10px;color:#6b8fa8;">미입금 월 (전체 공통)</div>
-            <input id="royaltyBulkMonth" type="month" style="padding:7px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11px;outline:none;">
-            <div style="font-size:10px;color:#6b8fa8;">메모 (금액·메모 칸이 비어 있는 줄에 공통 적용, 선택)</div>
-            <input id="royaltyBulkNote" type="text" placeholder="비고" style="padding:7px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11px;outline:none;">
-            <button onclick="window.royaltyBulkPreview()" style="padding:8px 12px;background:#1a3a5c;border:1px solid #7eb8e8;border-radius:7px;color:#7eb8e8;font-size:11px;font-weight:700;cursor:pointer;">① 미리보기</button>
-          </div>
         </div>
         <div id="royaltyBulkPreview" style="margin-top:10px;"></div>
       </details>
@@ -10267,20 +10252,6 @@ function isLivePrExcluded_(name){
     });
     __ryRender();
   }
-  window.royaltyBulkPreview = function(){
-    const box = document.getElementById('royaltyBulkPreview');
-    const month = document.getElementById('royaltyBulkMonth').value;
-    const note = document.getElementById('royaltyBulkNote').value.trim();
-    const lines = document.getElementById('royaltyBulkText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    if(!lines.length){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">붙여넣은 내용이 없어요.</div>'; return; }
-    if(!month){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">미입금 월을 먼저 골라 주세요.</div>'; return; }
-    __ryBuild(lines.map(l => {
-      const cols = l.split(/\t|,(?=\s*[^\d])|\s{2,}/).map(x => x.trim());
-      let amount = '', memo = '';
-      cols.slice(1).forEach(c => { const n = c.replace(/[,원\s]/g, ''); if(!amount && /^-?\d+$/.test(n)) amount = n; else if(c) memo = memo ? memo + ' ' + c : c; });
-      return { raw: cols[0], amount, memo };
-    }), month, note);
-  };
   window.royaltyBulkUpload = function(input){
     const f = input.files && input.files[0]; if(!f) return;
     const box = document.getElementById('royaltyBulkPreview');
@@ -10302,7 +10273,7 @@ function isLivePrExcluded_(name){
           amount: cA >= 0 ? String(r[cA] ?? '').replace(/[,원\s]/g, '') : '',
           memo: cN >= 0 ? String(r[cN] || '').trim() : ''
         }));
-        __ryBuild(items, document.getElementById('royaltyBulkMonth').value, document.getElementById('royaltyBulkNote').value.trim());
+        __ryBuild(items, '', '');
       }catch(err){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">엑셀을 읽지 못했어요. 양식 파일(.xlsx)인지 확인해 주세요.</div>'; }
       input.value = '';
     };
@@ -10353,7 +10324,6 @@ function isLivePrExcluded_(name){
     for(let k = 0; k < todo.length; k += 3) await Promise.all(todo.slice(k, k + 3).map(one));
     prog.textContent = fail ? `완료 ${done - fail}곳 · 실패 ${fail}곳 (실패한 줄은 다시 미리보기 후 등록하세요)` : `✅ ${done}곳 모두 등록했어요`;
     btn.disabled = false;
-    if(!fail) document.getElementById('royaltyBulkText').value = '';
     await window.loadRoyaltyUnpaid();
   };
   window.removeRoyaltyUnpaid = async function(id){
