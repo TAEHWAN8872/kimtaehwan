@@ -1620,6 +1620,24 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
           style="padding:8px 18px;background:#1a3a5c;border:1px solid #7eb8e8;border-radius:7px;color:#7eb8e8;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">+ 등록</button>
       </div>
       <div id="royaltyFormMsg" style="font-size:10px;color:#e05555;margin-top:6px;display:none;"></div>
+      <details id="royaltyBulk" style="margin-top:12px;border-top:1px dashed #2a4a6a;padding-top:10px;">
+        <summary style="cursor:pointer;font-size:12px;color:#7eb8e8;font-weight:700;">📋 여러 매장 한 번에 등록 (엑셀에서 복사해 붙여넣기)</summary>
+        <div style="font-size:10.5px;color:#8fa9c7;margin:8px 0 6px;line-height:1.6;">
+          엑셀에서 <b>매장명</b> 열(필요하면 <b>금액</b>, <b>메모</b> 열까지)을 그대로 복사해서 아래 칸에 붙여넣으세요. 한 줄에 한 매장이에요.<br>
+          '복호두(○○점N)'처럼 물류·정산 파일 이름이어도 자동으로 현황판 매장명에 맞춰요. 금액에 쉼표·'원'이 있어도 괜찮아요.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+          <textarea id="royaltyBulkText" rows="6" placeholder="예)&#10;강남역점	150000	12월분&#10;복호두(산본점N)	120,000원&#10;대치점" style="flex:2;min-width:260px;box-sizing:border-box;padding:8px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11.5px;outline:none;font-family:inherit;"></textarea>
+          <div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;">
+            <div style="font-size:10px;color:#6b8fa8;">미입금 월 (전체 공통)</div>
+            <input id="royaltyBulkMonth" type="month" style="padding:7px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11px;outline:none;">
+            <div style="font-size:10px;color:#6b8fa8;">메모 (금액·메모 칸이 비어 있는 줄에 공통 적용, 선택)</div>
+            <input id="royaltyBulkNote" type="text" placeholder="비고" style="padding:7px 10px;background:#1a2f44;border:0.5px solid #2a5a8a;border-radius:7px;color:#e0f0ff;font-size:11px;outline:none;">
+            <button onclick="window.royaltyBulkPreview()" style="padding:8px 12px;background:#1a3a5c;border:1px solid #7eb8e8;border-radius:7px;color:#7eb8e8;font-size:11px;font-weight:700;cursor:pointer;">① 미리보기</button>
+          </div>
+        </div>
+        <div id="royaltyBulkPreview" style="margin-top:10px;"></div>
+      </details>
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -10195,6 +10213,91 @@ function isLivePrExcluded_(name){
     }
   };
 
+
+  // ── 여러 매장 한 번에 등록 (붙여넣기) ──
+  const __ryNorm = n => String(n||'').replace(/^\s*복호두\s*[\(（]?/, '').replace(/[\)）]\s*$/, '').replace(/N+$/, '').replace(/\s+/g, '').trim();
+  const __ryFix = {'평택비전점':'비전점','논산내동점':'논산점','송도점':'인천송도점','광명소하점':'광명점','일산풍동점':'풍동점','인천계산점':'계산점','배곧점':'시흥배곧점','대구침산점':'침산점','구월점':'인천구월점','인천서창점':'서창점','산본점':'군포산본점','서울목동점':'목동점','아산탕정점':'아산탕정신도시점','역북점':'용인역북점','칠곡점':'대구칠곡점','부산용호빌리브점':'용호빌리브점','목포남악점':'남악점'};
+  function __ryMatch(raw){
+    const names = (window.__BK_D26 || []).map(b => b.name);
+    let k = __ryNorm(raw); if(!k) return null;
+    if(!/점$/.test(k) && names.includes(k + '점')) k = k + '점';
+    if(names.includes(k)) return k;
+    if(__ryFix[k]) return __ryFix[k];
+    const c = names.filter(n => n.indexOf(k.replace(/점$/,'')) > -1 || k.indexOf(n.replace(/점$/,'')) > -1);
+    return c.length === 1 ? c[0] : (c.length ? c : null);
+  }
+  let __ryRows = [];
+  window.royaltyBulkPreview = function(){
+    const box = document.getElementById('royaltyBulkPreview');
+    const month = document.getElementById('royaltyBulkMonth').value;
+    const note = document.getElementById('royaltyBulkNote').value.trim();
+    const lines = document.getElementById('royaltyBulkText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if(!lines.length){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">붙여넣은 내용이 없어요.</div>'; return; }
+    if(!month){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">미입금 월을 먼저 골라 주세요.</div>'; return; }
+    const exist = new Set((ROYALTY_CACHE || []).map(it => `${it.store}|${String(it.month||'').slice(0,7)}`));
+    const seen = new Set();
+    __ryRows = lines.map((l, i) => {
+      const cols = l.split(/\t|,(?=\s*[^\d])|\s{2,}/).map(x => x.trim());
+      const raw = cols[0];
+      let amount = '', memo = '';
+      cols.slice(1).forEach(c => { const n = c.replace(/[,원\s]/g, ''); if(!amount && /^-?\d+$/.test(n)) amount = n; else if(c) memo = memo ? memo + ' ' + c : c; });
+      const m = __ryMatch(raw);
+      let status = 'ok', store = '';
+      if(m === null){ status = 'nomatch'; }
+      else if(Array.isArray(m)){ status = 'multi'; }
+      else { store = m;
+        if(exist.has(`${store}|${month}`)) status = 'dup';
+        else if(seen.has(store)) status = 'dupin';
+        seen.add(store);
+      }
+      return { i, raw, store, cand: Array.isArray(m) ? m : [], amount, note: memo || note, status };
+    });
+    const ok = __ryRows.filter(r => r.status === 'ok').length;
+    const lab = { ok:'<span style="color:#4ade80;">✔ 등록</span>', nomatch:'<span style="color:#f87171;">✖ 매장 못 찾음</span>', multi:'<span style="color:#fbbf24;">? 후보 여러 개</span>', dup:'<span style="color:#8fa9c7;">이미 등록됨(같은 월)</span>', dupin:'<span style="color:#8fa9c7;">붙여넣기 중복</span>' };
+    const opts = (window.__BK_D26 || []).map(b => b.name);
+    box.innerHTML = `<div style="font-size:11.5px;color:#e0f0ff;margin-bottom:6px;">총 ${__ryRows.length}줄 · <b style="color:#4ade80;">등록 ${ok}곳</b>${__ryRows.length-ok ? ` · <span style="color:#fbbf24;">확인 필요 ${__ryRows.length-ok}줄</span> (못 찾은 줄은 매장을 골라 주시면 등록돼요)` : ''}</div>
+      <div style="max-height:320px;overflow:auto;border:0.5px solid #2a4a6a;border-radius:7px;">
+      <table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#132537;color:#8fa9c7;"><th style="padding:5px;text-align:left;">붙여넣은 이름</th><th style="text-align:left;">현황판 매장</th><th>금액</th><th style="text-align:left;">메모</th><th>상태</th></tr></thead><tbody>
+      ${__ryRows.map(r => `<tr style="border-top:0.5px solid #1e3347;"><td style="padding:5px;">${escapeHtml(r.raw)}</td>
+        <td>${r.status === 'nomatch' || r.status === 'multi' ? `<select onchange="window.__ryPick(${r.i}, this.value)" style="background:#1a2f44;color:#e0f0ff;border:0.5px solid #2a5a8a;border-radius:5px;font-size:11px;padding:2px 4px;"><option value="">매장 선택…</option>${(r.cand.length ? r.cand : opts).map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select>` : escapeHtml(r.store)}</td>
+        <td style="text-align:right;padding-right:12px;">${r.amount ? Number(r.amount).toLocaleString('ko-KR') : '-'}</td><td style="padding-left:8px;">${escapeHtml(r.note || '')}</td><td style="text-align:center;" id="ryst-${r.i}">${lab[r.status]}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+        <button id="royaltyBulkGo" onclick="window.royaltyBulkSubmit()" style="padding:8px 16px;background:#14532d;border:1px solid #4ade80;border-radius:7px;color:#bbf7d0;font-size:11.5px;font-weight:700;cursor:pointer;">② ${ok}곳 한 번에 등록</button>
+        <span id="royaltyBulkProg" style="font-size:11px;color:#8fa9c7;"></span></div>`;
+  };
+  function escapeHtml(t){ return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  window.__ryPick = function(i, v){
+    const r = __ryRows[i]; if(!r) return;
+    r.store = v; r.status = v ? 'ok' : 'nomatch';
+    const btn = document.getElementById('royaltyBulkGo');
+    const ok = __ryRows.filter(x => x.status === 'ok').length;
+    if(btn) btn.textContent = `② ${ok}곳 한 번에 등록`;
+    const st = document.getElementById('ryst-' + i); if(st) st.innerHTML = v ? '<span style="color:#4ade80;">✔ 등록</span>' : '<span style="color:#f87171;">✖ 매장 못 찾음</span>';
+  };
+  window.royaltyBulkSubmit = async function(){
+    const month = document.getElementById('royaltyBulkMonth').value;
+    const todo = __ryRows.filter(r => r.status === 'ok');
+    if(!todo.length){ alert('등록할 매장이 없어요.'); return; }
+    if(!royaltyApiConfigured()){ alert('ROYALTY_API_URL 설정을 확인해 주세요.'); return; }
+    if(!confirm(`${month} 미입금으로 ${todo.length}곳을 등록할까요?`)) return;
+    const btn = document.getElementById('royaltyBulkGo'), prog = document.getElementById('royaltyBulkProg');
+    btn.disabled = true; let done = 0, fail = 0;
+    const one = async r => {
+      try{
+        await fetch(ROYALTY_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body: JSON.stringify({ action:'add', store:r.store, month, amount:r.amount||'', note:r.note||'' }) });
+        r.status = 'done'; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#4ade80;">✅ 완료</span>';
+      }catch(e){ fail++; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#f87171;">실패</span>'; }
+      done++; prog.textContent = `등록 중... ${done}/${todo.length}`;
+    };
+    // 시트 쓰기가 겹치지 않게 3개씩 나눠서 보냄
+    for(let k = 0; k < todo.length; k += 3) await Promise.all(todo.slice(k, k + 3).map(one));
+    prog.textContent = fail ? `완료 ${done - fail}곳 · 실패 ${fail}곳 (실패한 줄은 다시 미리보기 후 등록하세요)` : `✅ ${done}곳 모두 등록했어요`;
+    btn.disabled = false;
+    if(!fail) document.getElementById('royaltyBulkText').value = '';
+    await window.loadRoyaltyUnpaid();
+  };
   window.removeRoyaltyUnpaid = async function(id){
     if(!confirm('입금이 확인되어 목록에서 제거할까요?')) return;
     try{
