@@ -607,8 +607,8 @@ input[type="date"]::-webkit-calendar-picker-indicator{filter: invert(1); cursor:
 .flt-lbl{flex:0 0 52px;font-size:11px;font-weight:600;color:#8aa6bf;white-space:nowrap;padding-top:6px;}
 .flt-row .tabs{flex:1;min-width:0;}
 /* [5] LIVE 매출: 하루만 조회 시 날짜 칸과 같은 숫자인 '합계' 칸 숨김 (조회실패 행 제외) */
-.live-table.live-single-day tr:not(.err-row)>th:last-child,
-.live-table.live-single-day tr:not(.err-row)>td:last-child{display:none;}
+.live-table.live-single-day tr:not(.err-row)>th:nth-child(4),
+.live-table.live-single-day tr:not(.err-row)>td:nth-child(4){display:none;}
 /* [1] 휴대폰 화면 */
 @media (max-width:600px){
   body{padding:10px;}
@@ -7242,7 +7242,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
         const avgCells = yearGroups.map(g => `<td>${(r.avgByYear[g.year]||0).toLocaleString()}</td>`).join('');
         return `<tr><td>${r.name}${liveTenureTag_(r.name)}</td>${mgrCell}${openDaysCell}${totalCell}${avgCells}${r.cellsHtml}</tr>`;
       }
-      return `<tr><td>${r.name}${liveTenureTag_(r.name)}</td>${mgrCell}${openDaysCell}${r.cellsHtml}${totalCell}</tr>`;
+      return `<tr><td>${r.name}${liveTenureTag_(r.name)}</td>${mgrCell}${openDaysCell}${totalCell}${r.cellsHtml}</tr>`;
     }).join('');
 
     const headerCells = dates.map(d => `<th class="${(d.wd === 0 || d.wd === 6) ? 'wknd' : ''}" style="text-align:right;">${d.ymd.slice(4,6)}/${d.ymd.slice(6,8)}(${WD[d.wd]})</th>`).join('');
@@ -7271,7 +7271,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       : `(매장당 평균 ${avgPerStoreTotal.toLocaleString()}원 · ${storeCountWithSales}개)`;
     const totalRowMid = isPeriod
       ? `<td>${grandTotal.toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">${avgNoteTotal}</span></td>${yearGroups.map(g => `<td>${(avgTotalByYear[g.year]||0).toLocaleString()}<br><span style="font-weight:400;font-size:10px;color:#e0a45c;">(${storeCountWithSales}개 매장)</span></td>`).join('')}${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}`
-      : `${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}<td>${grandTotal.toLocaleString()}</td>`;
+      : `<td>${grandTotal.toLocaleString()}</td>${dates.map(d => `<td>${totalByDate[d.ymd].toLocaleString()}</td>`).join('')}`;
 
     const totalRow = `<tr class="total-row">
         <td>전체 합계${errorCount ? ` <span style="font-weight:400;color:#e0895c;">(조회실패 ${errorCount}개 제외)</span>` : ''}</td>
@@ -7301,16 +7301,16 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     const avgHeaderCells = yearGroups.map(g => sortTh(`avg_${g.year}`, `${g.year.slice(2)}년 평균매출`)).join('');
     const headerMid = isPeriod
       ? `${sortTh('total','합계')}${avgHeaderCells}${headerCells}`
-      : `${headerCells}${sortTh('total','합계')}`;
+      : `${sortTh('total','합계')}${headerCells}`;
 
     // ── 엑셀 다운로드용 데이터 캐시 (화면에 표시된 것과 동일한 필터/정렬 결과) ──
     window.__liveExportCache = window.__liveExportCache || {};
     const exportHeader = isPeriod
       ? ['매장명','담당자','영업일수','합계', ...yearGroups.map(g => `${g.year.slice(2)}년 평균매출`), ...dates.map(d => `${d.ymd.slice(0,4)}-${d.ymd.slice(4,6)}-${d.ymd.slice(6,8)}(${WD[d.wd]})`)]
-      : ['매장명','담당자','영업일수', ...dates.map(d => `${d.ymd.slice(0,4)}-${d.ymd.slice(4,6)}-${d.ymd.slice(6,8)}(${WD[d.wd]})`), '합계'];
+      : ['매장명','담당자','영업일수','합계', ...dates.map(d => `${d.ymd.slice(0,4)}-${d.ymd.slice(4,6)}-${d.ymd.slice(6,8)}(${WD[d.wd]})`)];
     const exportTotalRow = isPeriod
       ? ['전체 합계','', dates.length + '일', grandTotal, ...yearGroups.map(g => avgTotalByYear[g.year]||0), ...dates.map(d => totalByDate[d.ymd])]
-      : ['전체 합계','', '', ...dates.map(d => totalByDate[d.ymd]), grandTotal];
+      : ['전체 합계','', '', grandTotal, ...dates.map(d => totalByDate[d.ymd])];
     const exportAvgRow = isPeriod
       ? ['0원 매장 제외 평균매출', ...Array(2 + 1 + yearGroups.length).fill(''), ...dates.map(d => avgByDate[d.ymd])]
       : null;
@@ -7320,7 +7320,7 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       const dateVals = dates.map(d => byDate[d.ymd] || 0);
       return isPeriod
         ? [r.name, r.manager || '-', r.openDays, r.rowTotal, ...yearGroups.map(g => r.avgByYear[g.year]||0), ...dateVals]
-        : [r.name, r.manager || '-', r.openDays, ...dateVals, r.rowTotal];
+        : [r.name, r.manager || '-', r.openDays, r.rowTotal, ...dateVals];
     });
     window.__liveExportCache[ids.mode] = { header: exportHeader, rows: isPeriod ? [exportTotalRow, exportAvgRow, ...exportRows] : [exportTotalRow, ...exportRows] };
 
@@ -7990,10 +7990,10 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       // ── 엑셀 다운로드용 캐시 (화면과 동일) ──
       window.__liveExportCache = window.__liveExportCache || {};
       window.__liveExportCache.summary = {
-        header: ['매장명', '담당자', ...dayInfo.map(d => d.label), '합계'],
+        header: ['매장명', '담당자', '합계', ...dayInfo.map(d => d.label)],
         rows: [
-          ['전체 합계', '', ...dates.map(d => sumByDay[d]), sumAll],
-          ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', ...dates.map(d => r.dv[d]), r.dvTotal])
+          ['전체 합계', '', sumAll, ...dates.map(d => sumByDay[d])],
+          ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', r.dvTotal, ...dates.map(d => r.dv[d])])
         ]
       };
 
@@ -8011,8 +8011,8 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
         return `<tr>
           <td style="text-align:center;">${r.name}${liveTenureTag_(r.name)}</td>
           <td style="text-align:center;color:#8fb8dd;">${r.manager || '-'}</td>
-          ${dayInfo.map(d => cell(r.dv[d.ymd], d.wknd)).join('')}
           <td class="grand-total">${r.dvTotal.toLocaleString()}</td>
+          ${dayInfo.map(d => cell(r.dv[d.ymd], d.wknd)).join('')}
         </tr>`;
       }).join('');
 
@@ -8022,13 +8022,13 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
           <div class="live-table-scroll">
             <table class="live-table">
               <thead><tr>
-                ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${dayInfo.map(d => sortTh('d:' + d.ymd, d.label, 'right', d.wknd ? 'wknd' : '')).join('')}${sortTh('total','합계')}
+                ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${sortTh('total','합계')}${dayInfo.map(d => sortTh('d:' + d.ymd, d.label, 'right', d.wknd ? 'wknd' : '')).join('')}
               </tr></thead>
               <tbody>
                 <tr class="total-row">
                   <td>전체 합계</td><td></td>
-                  ${dayInfo.map(d => `<td>${sumByDay[d.ymd].toLocaleString()}</td>`).join('')}
                   <td>${sumAll.toLocaleString()}</td>
+                  ${dayInfo.map(d => `<td>${sumByDay[d.ymd].toLocaleString()}</td>`).join('')}
                 </tr>
                 ${bodyRows}
               </tbody>
