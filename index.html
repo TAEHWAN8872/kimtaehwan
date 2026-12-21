@@ -10070,6 +10070,13 @@ function isLivePrExcluded_(name){
     return window.__storeInfoNormMap.hasOwnProperty(key) ? window.__storeInfoNormMap[key] : null;
   }
 
+  // 담당자로 로그인했으면 본인 담당 매장 건만 (관리자는 전체)
+  function royaltyMine_(list){
+    const my = window.__AUTH && window.__AUTH.mgr;
+    if(!my || typeof mkStoreManager!=='function') return list;
+    return list.filter(it => mkStoreManager(it.store) === my);
+  }
+
   function renderRoyaltyBadge(count){
     const badge = document.getElementById('royaltyBadge');
     if(count>0){ badge.style.display='inline-block'; badge.textContent=count; }
@@ -10119,7 +10126,7 @@ function isLivePrExcluded_(name){
       .filter(it => managerVal==='all' || (typeof mkStoreManager==='function' && mkStoreManager(it.store)===managerVal))
       .sort((a,b)=> new Date(a.createdAt||0) - new Date(b.createdAt||0));
     renderRoyaltyKpi(list.length);
-    renderRoyaltyBadge(ROYALTY_CACHE.length);
+    renderRoyaltyBadge(royaltyMine_(ROYALTY_CACHE).length);
     document.getElementById('royaltyTableTitle').textContent = managerVal==='all'
       ? `미입금 매장 목록 (${list.length}곳)`
       : `미입금 매장 목록 · ${managerVal} (${list.length}곳)`;
@@ -10496,10 +10503,12 @@ function isLivePrExcluded_(name){
       ROYALTY_CACHE = list;
       window.__ROYALTY_CACHE = list;
       if(typeof window.refreshOfficeBriefings==='function') window.refreshOfficeBriefings();
-      renderRoyaltyBadge(list.length);
-      if(list.length===0) return;
-      document.getElementById('royaltyAlertSub').textContent = `로열티 미입금 매장이 ${list.length}곳 있습니다. (입금 확인 시 목록에서 제거해주세요)`;
-      document.getElementById('royaltyAlertList').innerHTML = list
+      const shown = royaltyMine_(list);
+      renderRoyaltyBadge(shown.length);
+      if(shown.length===0) return;
+      const mineLabel = (window.__AUTH && window.__AUTH.mgr) ? `${window.__AUTH.mgr} 담당 ` : '';
+      document.getElementById('royaltyAlertSub').textContent = `${mineLabel}로열티 미입금 매장이 ${shown.length}개 있습니다. (입금 확인 시 목록에서 제거해주세요)`;
+      document.getElementById('royaltyAlertList').innerHTML = shown
         .map(it=>{
           const manager = (typeof mkStoreManager === 'function') ? mkStoreManager(it.store) : null;
           return `<li><span class="rc-alert-name">${it.store}${manager ? ' ('+manager+')' : ''}</span><span class="rc-alert-date">${fmtRoyaltyDate(it.month,false)} 미입금${it.amount ? ' · '+Number(it.amount).toLocaleString()+'원' : ''}</span></li>`;
