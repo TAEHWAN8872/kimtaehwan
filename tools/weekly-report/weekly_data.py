@@ -3,7 +3,7 @@
 - 주차: 월~일 7일 (시작일 = 월요일)
 - 전년 동기간: 52주 전 같은 요일 7일 (예: 2026-11-30~12-06 → 2025-12-01~12-07)
 - 당월: 주의 마지막 날(일요일)이 속한 달. 당월 목표 = 전년 같은 달 매출 × 1.05
-- 월 누적(2주차~): 당월 1주차 월요일 ~ 이번 주 일요일, 전년도 52주 전 같은 기간 → res['cum'] (1~2p와 4p 뒤 누적 상세에 씀)
+- 월 누적: 해당 월 1일 ~ 이번 주 일요일, 전년도 같은 날짜와 비교 → res['cum'] (1~2p와 4p 뒤 누적 상세에 씀)
 - 매출: 정산 매출(SA_AMT_TTL), 정산 0원은 실시간 주문 합계로 채운 값(SRC:'RT') 포함
 """
 import json, sys, re, datetime as dt
@@ -75,7 +75,12 @@ def regions(rows):
         a=agg([r for r in rows if r['region']==rg]); a['region']=rg; out.append(a)
     return sorted(out,key=lambda x:-x['cur'])
 wno=((end.day-1)//7)+1  # 당월 몇 주차인지 (일요일 기준)
-cstart=start-dt.timedelta(7*(wno-1)); cpstart=cstart-dt.timedelta(364)  # 당월 1주차 월요일부터 누적
+# 월 누적: 해당 월 1일 ~ 이번 주 일요일. 전년 동기간은 전년도 같은 날짜(예: 26.12.1~12.20 ↔ 25.12.1~12.20)
+cstart=end.replace(day=1)
+def ly(d):
+    try: return d.replace(year=d.year-1)
+    except ValueError: return d.replace(year=d.year-1, day=28)  # 2/29
+cpstart=ly(cstart); cpend=ly(end)
 def managers_of(rows_all):
     out={}
     for m in sorted({r['manager'] for r in rows_all if r['active26']}):
@@ -88,10 +93,10 @@ res=dict(week=dict(start=str(start),end=str(end),prevStart=str(pstart),prevEnd=s
           label=f"{end.month}월 {wno}주차", weekNo=wno),
          total=agg([r for r in stores]), regions=regions([r for r in stores if r['active26']]),
          managers=managers_of(stores))
-# 월 누적 (2주차부터): 1+2주차, 1+2+3주차 ... — 4p 지역별 매장 상세 뒤에 누적 표를 붙이는 데 씀
-if wno>1:
-    cs=build_stores(cstart,end,cpstart,pend)
-    res['cum']=dict(start=str(cstart),end=str(end),prevStart=str(cpstart),prevEnd=str(pend),weeks=wno,
+# 월 누적(1일~): 1+2주차, 1+2+3주차 ... — 1~2p와 4p 지역별 매장 상세 뒤 누적 표에 씀
+if cstart!=start:  # 누적 기간이 금주와 다를 때만 (월요일이 1일인 1주차는 누적 = 금주)
+    cs=build_stores(cstart,end,cpstart,cpend)
+    res['cum']=dict(start=str(cstart),end=str(end),prevStart=str(cpstart),prevEnd=str(cpend),weeks=wno,
         label='+'.join(str(i) for i in range(1,wno+1))+'주차 누적', managers=managers_of(cs),
         total=agg(cs), regions=regions([r for r in cs if r['active26']]))  # 1~2p(전체·담당자 현황)는 누적 기준
 json.dump(res,open(os.environ.get('OUT', f'weekly_{start}.json'),'w'),ensure_ascii=False,indent=1)
