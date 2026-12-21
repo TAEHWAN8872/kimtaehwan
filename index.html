@@ -1621,7 +1621,14 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
       </div>
       <div id="royaltyFormMsg" style="font-size:10px;color:#e05555;margin-top:6px;display:none;"></div>
       <details id="royaltyBulk" style="margin-top:12px;border-top:1px dashed #2a4a6a;padding-top:10px;">
-        <summary style="cursor:pointer;font-size:12px;color:#7eb8e8;font-weight:700;">📋 여러 매장 한 번에 등록 (엑셀에서 복사해 붙여넣기)</summary>
+        <summary style="cursor:pointer;font-size:12px;color:#7eb8e8;font-weight:700;">📋 여러 매장 한 번에 등록 (엑셀 양식 업로드 · 붙여넣기)</summary>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px;padding:10px;background:#0f2236;border:0.5px solid #2a5a8a;border-radius:8px;">
+          <b style="font-size:11.5px;color:#e0f0ff;">엑셀로 한 번에:</b>
+          <a href="assets/royalty_unpaid_template.xlsx" download="로열티_미입금_등록양식.xlsx" style="padding:7px 12px;background:#1a3a5c;border:1px solid #7eb8e8;border-radius:7px;color:#7eb8e8;font-size:11px;font-weight:700;text-decoration:none;">📥 ① 엑셀 양식 받기</a>
+          <label style="padding:7px 12px;background:#14532d;border:1px solid #4ade80;border-radius:7px;color:#bbf7d0;font-size:11px;font-weight:700;cursor:pointer;">📤 ② 작성한 엑셀 업로드<input type="file" accept=".xlsx,.xls,.csv" onchange="window.royaltyBulkUpload(this)" style="display:none;"></label>
+          <span style="font-size:10.5px;color:#8fa9c7;">양식: 매장명 · 미입금 월 · 금액 · 메모 → 올리면 아래에 미리보기가 떠요</span>
+        </div>
+        <div style="font-size:10.5px;color:#6b8fa8;margin:8px 0 0;">또는 아래 칸에 직접 붙여넣기 ↓</div>
         <div style="font-size:10.5px;color:#8fa9c7;margin:8px 0 6px;line-height:1.6;">
           엑셀에서 <b>매장명</b> 열(필요하면 <b>금액</b>, <b>메모</b> 열까지)을 그대로 복사해서 아래 칸에 붙여넣으세요. 한 줄에 한 매장이에요.<br>
           '복호두(○○점N)'처럼 물류·정산 파일 이름이어도 자동으로 현황판 매장명에 맞춰요. 금액에 쉼표·'원'이 있어도 괜찮아요.
@@ -10227,6 +10234,39 @@ function isLivePrExcluded_(name){
     return c.length === 1 ? c[0] : (c.length ? c : null);
   }
   let __ryRows = [];
+  // '2026-12', '2026.12', '2026/12', '12월', 엑셀 날짜(숫자·Date) → 'YYYY-MM'
+  function __ryMonth(v, fallback){
+    if(v == null || v === '') return fallback || '';
+    if(v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}`;
+    if(typeof v === 'number' && v > 30000){ const d = new Date(Math.round((v - 25569) * 864e5)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`; }
+    const t = String(v).trim();
+    let m = t.match(/(\d{4})\s*[-./년]\s*(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,'0')}`;
+    m = t.match(/^(\d{1,2})\s*월?$/); if(m){ const y = (fallback || '').slice(0,4) || String(new Date().getFullYear()); return `${y}-${m[1].padStart(2,'0')}`; }
+    return 'X';
+  }
+  function __ryBuild(items, defMonth, defNote){
+    const box = document.getElementById('royaltyBulkPreview');
+    if(!items.length){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">등록할 줄이 없어요.</div>'; return; }
+    const exist = new Set((ROYALTY_CACHE || []).map(it => `${it.store}|${String(it.month||'').slice(0,7)}`));
+    const seen = new Set();
+    __ryRows = items.map((it, i) => {
+      const month = __ryMonth(it.month, defMonth);
+      const m = __ryMatch(it.raw);
+      let status = 'ok', store = '';
+      const isSample = /예시 줄/.test(it.memo || '');
+      if(isSample){ store = Array.isArray(m) ? '' : (m || ''); status = 'sample'; }
+      else if(m === null){ status = 'nomatch'; }
+      else if(Array.isArray(m)){ status = 'multi'; }
+      else { store = m;
+        if(!month || month === 'X') status = 'nomonth';
+        else if(exist.has(`${store}|${month}`)) status = 'dup';
+        else if(seen.has(store + '|' + month)) status = 'dupin';
+        seen.add(store + '|' + month);
+      }
+      return { i, raw: it.raw, store, cand: Array.isArray(m) ? m : [], amount: it.amount || '', note: it.memo || defNote || '', month: month === 'X' ? '' : month, status };
+    });
+    __ryRender();
+  }
   window.royaltyBulkPreview = function(){
     const box = document.getElementById('royaltyBulkPreview');
     const month = document.getElementById('royaltyBulkMonth').value;
@@ -10234,33 +10274,51 @@ function isLivePrExcluded_(name){
     const lines = document.getElementById('royaltyBulkText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if(!lines.length){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">붙여넣은 내용이 없어요.</div>'; return; }
     if(!month){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">미입금 월을 먼저 골라 주세요.</div>'; return; }
-    const exist = new Set((ROYALTY_CACHE || []).map(it => `${it.store}|${String(it.month||'').slice(0,7)}`));
-    const seen = new Set();
-    __ryRows = lines.map((l, i) => {
+    __ryBuild(lines.map(l => {
       const cols = l.split(/\t|,(?=\s*[^\d])|\s{2,}/).map(x => x.trim());
-      const raw = cols[0];
       let amount = '', memo = '';
       cols.slice(1).forEach(c => { const n = c.replace(/[,원\s]/g, ''); if(!amount && /^-?\d+$/.test(n)) amount = n; else if(c) memo = memo ? memo + ' ' + c : c; });
-      const m = __ryMatch(raw);
-      let status = 'ok', store = '';
-      if(m === null){ status = 'nomatch'; }
-      else if(Array.isArray(m)){ status = 'multi'; }
-      else { store = m;
-        if(exist.has(`${store}|${month}`)) status = 'dup';
-        else if(seen.has(store)) status = 'dupin';
-        seen.add(store);
-      }
-      return { i, raw, store, cand: Array.isArray(m) ? m : [], amount, note: memo || note, status };
-    });
+      return { raw: cols[0], amount, memo };
+    }), month, note);
+  };
+  window.royaltyBulkUpload = function(input){
+    const f = input.files && input.files[0]; if(!f) return;
+    const box = document.getElementById('royaltyBulkPreview');
+    document.getElementById('royaltyBulk').open = true;
+    box.innerHTML = '<div style="color:#8fa9c7;font-size:11px;">엑셀을 읽는 중...</div>';
+    const rd = new FileReader();
+    rd.onload = e => {
+      try{
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+        const sn = wb.SheetNames.find(n => n.indexOf('입력') > -1) || wb.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header:1, defval:'', raw:true });
+        const hi = rows.findIndex(r => r.some(c => String(c).indexOf('매장') > -1));
+        const head = (rows[hi] || []).map(c => String(c).replace(/\s/g,''));
+        const col = k => head.findIndex(h => h.indexOf(k) > -1);
+        const cS = col('매장') >= 0 ? col('매장') : 0, cM = col('월'), cA = col('금액'), cN = col('메모') >= 0 ? col('메모') : col('비고');
+        const items = rows.slice(hi + 1).filter(r => String(r[cS] || '').trim()).map(r => ({
+          raw: String(r[cS]).trim(),
+          month: cM >= 0 ? r[cM] : '',
+          amount: cA >= 0 ? String(r[cA] ?? '').replace(/[,원\s]/g, '') : '',
+          memo: cN >= 0 ? String(r[cN] || '').trim() : ''
+        }));
+        __ryBuild(items, document.getElementById('royaltyBulkMonth').value, document.getElementById('royaltyBulkNote').value.trim());
+      }catch(err){ box.innerHTML = '<div style="color:#e05555;font-size:11px;">엑셀을 읽지 못했어요. 양식 파일(.xlsx)인지 확인해 주세요.</div>'; }
+      input.value = '';
+    };
+    rd.readAsArrayBuffer(f);
+  };
+  function __ryRender(){
+    const box = document.getElementById('royaltyBulkPreview');
     const ok = __ryRows.filter(r => r.status === 'ok').length;
-    const lab = { ok:'<span style="color:#4ade80;">✔ 등록</span>', nomatch:'<span style="color:#f87171;">✖ 매장 못 찾음</span>', multi:'<span style="color:#fbbf24;">? 후보 여러 개</span>', dup:'<span style="color:#8fa9c7;">이미 등록됨(같은 월)</span>', dupin:'<span style="color:#8fa9c7;">붙여넣기 중복</span>' };
+    const lab = { ok:'<span style="color:#4ade80;">✔ 등록</span>', nomatch:'<span style="color:#f87171;">✖ 매장 못 찾음</span>', multi:'<span style="color:#fbbf24;">? 후보 여러 개</span>', dup:'<span style="color:#8fa9c7;">이미 등록됨(같은 월)</span>', dupin:'<span style="color:#8fa9c7;">목록 안 중복</span>', nomonth:'<span style="color:#f87171;">✖ 월 없음/형식 오류</span>', sample:'<span style="color:#8fa9c7;">예시 줄(제외)</span>' };
     const opts = (window.__BK_D26 || []).map(b => b.name);
     box.innerHTML = `<div style="font-size:11.5px;color:#e0f0ff;margin-bottom:6px;">총 ${__ryRows.length}줄 · <b style="color:#4ade80;">등록 ${ok}곳</b>${__ryRows.length-ok ? ` · <span style="color:#fbbf24;">확인 필요 ${__ryRows.length-ok}줄</span> (못 찾은 줄은 매장을 골라 주시면 등록돼요)` : ''}</div>
       <div style="max-height:320px;overflow:auto;border:0.5px solid #2a4a6a;border-radius:7px;">
-      <table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#132537;color:#8fa9c7;"><th style="padding:5px;text-align:left;">붙여넣은 이름</th><th style="text-align:left;">현황판 매장</th><th>금액</th><th style="text-align:left;">메모</th><th>상태</th></tr></thead><tbody>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#132537;color:#8fa9c7;"><th style="padding:5px;text-align:left;">붙여넣은 이름</th><th style="text-align:left;">현황판 매장</th><th>미입금 월</th><th>금액</th><th style="text-align:left;">메모</th><th>상태</th></tr></thead><tbody>
       ${__ryRows.map(r => `<tr style="border-top:0.5px solid #1e3347;"><td style="padding:5px;">${escapeHtml(r.raw)}</td>
         <td>${r.status === 'nomatch' || r.status === 'multi' ? `<select onchange="window.__ryPick(${r.i}, this.value)" style="background:#1a2f44;color:#e0f0ff;border:0.5px solid #2a5a8a;border-radius:5px;font-size:11px;padding:2px 4px;"><option value="">매장 선택…</option>${(r.cand.length ? r.cand : opts).map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select>` : escapeHtml(r.store)}</td>
-        <td style="text-align:right;padding-right:12px;">${r.amount ? Number(r.amount).toLocaleString('ko-KR') : '-'}</td><td style="padding-left:8px;">${escapeHtml(r.note || '')}</td><td style="text-align:center;" id="ryst-${r.i}">${lab[r.status]}</td></tr>`).join('')}
+        <td style="text-align:center;">${escapeHtml(r.month || '-')}</td><td style="text-align:right;padding-right:12px;">${r.amount ? Number(r.amount).toLocaleString('ko-KR') : '-'}</td><td style="padding-left:8px;">${escapeHtml(r.note || '')}</td><td style="text-align:center;" id="ryst-${r.i}">${lab[r.status]}</td></tr>`).join('')}
       </tbody></table></div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
         <button id="royaltyBulkGo" onclick="window.royaltyBulkSubmit()" style="padding:8px 16px;background:#14532d;border:1px solid #4ade80;border-radius:7px;color:#bbf7d0;font-size:11.5px;font-weight:700;cursor:pointer;">② ${ok}곳 한 번에 등록</button>
@@ -10269,24 +10327,24 @@ function isLivePrExcluded_(name){
   function escapeHtml(t){ return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   window.__ryPick = function(i, v){
     const r = __ryRows[i]; if(!r) return;
-    r.store = v; r.status = v ? 'ok' : 'nomatch';
+    r.store = v; r.status = v ? (r.month ? 'ok' : 'nomonth') : 'nomatch';
     const btn = document.getElementById('royaltyBulkGo');
     const ok = __ryRows.filter(x => x.status === 'ok').length;
     if(btn) btn.textContent = `② ${ok}곳 한 번에 등록`;
     const st = document.getElementById('ryst-' + i); if(st) st.innerHTML = v ? '<span style="color:#4ade80;">✔ 등록</span>' : '<span style="color:#f87171;">✖ 매장 못 찾음</span>';
   };
   window.royaltyBulkSubmit = async function(){
-    const month = document.getElementById('royaltyBulkMonth').value;
     const todo = __ryRows.filter(r => r.status === 'ok');
+    const months = [...new Set(todo.map(r => r.month))].join(', ');
     if(!todo.length){ alert('등록할 매장이 없어요.'); return; }
     if(!royaltyApiConfigured()){ alert('ROYALTY_API_URL 설정을 확인해 주세요.'); return; }
-    if(!confirm(`${month} 미입금으로 ${todo.length}곳을 등록할까요?`)) return;
+    if(!confirm(`${months} 미입금으로 ${todo.length}곳을 등록할까요?`)) return;
     const btn = document.getElementById('royaltyBulkGo'), prog = document.getElementById('royaltyBulkProg');
     btn.disabled = true; let done = 0, fail = 0;
     const one = async r => {
       try{
         await fetch(ROYALTY_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-          body: JSON.stringify({ action:'add', store:r.store, month, amount:r.amount||'', note:r.note||'' }) });
+          body: JSON.stringify({ action:'add', store:r.store, month:r.month, amount:r.amount||'', note:r.note||'' }) });
         r.status = 'done'; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#4ade80;">✅ 완료</span>';
       }catch(e){ fail++; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#f87171;">실패</span>'; }
       done++; prog.textContent = `등록 중... ${done}/${todo.length}`;
