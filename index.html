@@ -8066,10 +8066,10 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       // ── 엑셀 다운로드용 데이터 캐시 (화면에 표시된 것과 동일한 필터/정렬 결과) ──
       window.__liveExportCache = window.__liveExportCache || {};
       window.__liveExportCache.summary = {
-        header: ['매장명', '담당자', ...channelLabels, '총매출'],
+        header: ['매장명', '담당자', '총매출', ...channelLabels],
         rows: [
-          ['전체 합계', '', ...channelLabels.map(l => sumByChannel[l]), sumTotal],
-          ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', ...channelLabels.map(l => (r.channels[l] && r.channels[l].amount) || 0), r.channelTotal || 0])
+          ['전체 합계', '', sumTotal, ...channelLabels.map(l => sumByChannel[l])],
+          ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', r.channelTotal || 0, ...channelLabels.map(l => (r.channels[l] && r.channels[l].amount) || 0)])
         ]
       };
 
@@ -8087,8 +8087,8 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
         return `<tr>
           <td style="text-align:center;">${r.name}${liveTenureTag_(r.name)}</td>
           <td style="text-align:center;color:#8fb8dd;">${r.manager || '-'}</td>
-          ${chCells}
           <td class="grand-total">${(r.channelTotal || 0).toLocaleString()}</td>
+          ${chCells}
         </tr>`;
       }).join('');
 
@@ -8102,13 +8102,13 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
           <div class="live-table-scroll">
             <table class="live-table">
               <thead><tr>
-                ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${channelLabels.map(l => sortTh('ch:'+l, l)).join('')}${sortTh('total','총매출')}
+                ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${sortTh('total','총매출')}${channelLabels.map(l => sortTh('ch:'+l, l)).join('')}
               </tr></thead>
               <tbody>
                 <tr class="total-row">
                   <td>전체 합계</td><td></td>
-                  ${sumCells}
                   <td>${sumTotal.toLocaleString()}</td>
+                  ${sumCells}
                 </tr>
                 ${bodyRows}
               </tbody>
@@ -8132,10 +8132,10 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
     // ── 엑셀 다운로드용 데이터 캐시 (화면에 표시된 것과 동일한 필터/정렬 결과) ──
     window.__liveExportCache = window.__liveExportCache || {};
     window.__liveExportCache.summary = {
-      header: ['매장명', '담당자', '포스 매출', '배달 매출', '배달횟수', '총매출'],
+      header: ['매장명', '담당자', '총매출', '포스 매출', '배달 매출', '배달횟수'],
       rows: [
-        ['전체 합계', '', sumPos, sumDel, sumDelCnt, sumTotal],
-        ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', r.posAmt, r.delAmt, r.delCnt, r.totalAmt])
+        ['전체 합계', '', sumTotal, sumPos, sumDel, sumDelCnt],
+        ...rows.filter(r => !r.isError).map(r => [r.name, r.manager || '-', r.totalAmt, r.posAmt, r.delAmt, r.delCnt])
       ]
     };
 
@@ -8152,10 +8152,10 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
       return `<tr>
         <td style="text-align:center;">${r.name}${liveTenureTag_(r.name)}</td>
         <td style="text-align:center;color:#8fb8dd;">${r.manager || '-'}</td>
+        <td class="grand-total">${r.totalAmt.toLocaleString()}</td>
         <td>${r.posAmt.toLocaleString()}</td>
         <td>${r.delAmt.toLocaleString()}</td>
         <td>${r.delCnt.toLocaleString()}건</td>
-        <td class="grand-total">${r.totalAmt.toLocaleString()}</td>
       </tr>`;
     }).join('');
 
@@ -8164,15 +8164,15 @@ document.getElementById('logBucketModal').addEventListener('click',function(e){
         <div class="live-table-scroll">
           <table class="live-table">
             <thead><tr>
-              ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${sortTh('pos','포스 매출')}${sortTh('del','배달 매출')}${sortTh('delCnt','배달횟수')}${sortTh('total','총매출')}
+              ${sortTh('name', `매장명 (${rows.length}개${errorCount ? `, 조회실패 ${errorCount}개 제외` : ''})`, 'center')}${sortTh('manager','담당자','center')}${sortTh('total','총매출')}${sortTh('pos','포스 매출')}${sortTh('del','배달 매출')}${sortTh('delCnt','배달횟수')}
             </tr></thead>
             <tbody>
               <tr class="total-row">
                 <td>전체 합계</td><td></td>
+                <td>${sumTotal.toLocaleString()}</td>
                 <td>${sumPos.toLocaleString()}</td>
                 <td>${sumDel.toLocaleString()}</td>
                 <td>${sumDelCnt.toLocaleString()}건</td>
-                <td>${sumTotal.toLocaleString()}</td>
               </tr>
               ${bodyRows}
             </tbody>
