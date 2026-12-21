@@ -4457,7 +4457,7 @@ function __sendKakaoChunk(){
   if(!d || !d.chunks || d.idx >= d.chunks.length) return false;
 
   const text = d.chunks[d.idx];
-  const deepUrl = 'https://taehwan8872.github.io/bokhodu-dashboard/?store=' + encodeURIComponent(d.storeName || '');
+  const deepUrl = 'https://taehwan8872.github.io/kimtaehwan/?store=' + encodeURIComponent(d.storeName || '');
   Kakao.Share.sendDefault({
     objectType: 'text',
     text: text,
@@ -10406,8 +10406,8 @@ function isLivePrExcluded_(name){
       objectType: 'text',
       text: text,
       link: {
-        mobileWebUrl: 'https://taehwan8872.github.io/bokhodu-dashboard/',
-        webUrl: 'https://taehwan8872.github.io/bokhodu-dashboard/'
+        mobileWebUrl: 'https://taehwan8872.github.io/kimtaehwan/',
+        webUrl: 'https://taehwan8872.github.io/kimtaehwan/'
       },
       buttonTitle: '확인'
     });
