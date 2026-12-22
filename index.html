@@ -10318,18 +10318,37 @@ function isLivePrExcluded_(name){
     if(!royaltyApiConfigured()){ alert('ROYALTY_API_URL 설정을 확인해 주세요.'); return; }
     if(!confirm(`${months} 미입금으로 ${todo.length}곳을 등록할까요?`)) return;
     const btn = document.getElementById('royaltyBulkGo'), prog = document.getElementById('royaltyBulkProg');
-    btn.disabled = true; let done = 0, fail = 0;
-    const one = async r => {
-      try{
-        await fetch(ROYALTY_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-          body: JSON.stringify({ action:'add', store:r.store, month:r.month, amount:r.amount||'', note:r.note||'' }) });
-        r.status = 'done'; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#4ade80;">✅ 완료</span>';
-      }catch(e){ fail++; const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = '<span style="color:#f87171;">실패</span>'; }
-      done++; prog.textContent = `등록 중... ${done}/${todo.length}`;
+    btn.disabled = true;
+    const setSt = (r, html) => { const st = document.getElementById('ryst-' + r.i); if(st) st.innerHTML = html; };
+    const post = r => fetch(ROYALTY_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'add', store:r.store, month:r.month, amount:r.amount||'', note:r.note||'' }) });
+    const keyOf = (store, month) => `${store}|${String(month||'').slice(0,7)}`;
+    const fetchKeys = async () => {
+      const d = await (await fetch(ROYALTY_API_URL + '?action=list&_=' + Date.now())).json();
+      const l = Array.isArray(d) ? d : (d.items || []);
+      return new Set(l.map(it => keyOf(it.store, it.month)));
     };
-    // 시트 쓰기가 겹치지 않게 3개씩 나눠서 보냄
-    for(let k = 0; k < todo.length; k += 3) await Promise.all(todo.slice(k, k + 3).map(one));
-    prog.textContent = fail ? `완료 ${done - fail}곳 · 실패 ${fail}곳 (실패한 줄은 다시 미리보기 후 등록하세요)` : `✅ ${done}곳 모두 등록했어요`;
+    // 구글시트에 동시에 쓰면 줄이 덮어써져 빠지는 일이 있어서 한 곳씩 차례로 보내고,
+    // 끝나면 실제 목록과 대조해서 빠진 매장은 자동으로 다시 등록(최대 2번)
+    let pending = todo.slice();
+    for(let round = 0; round < 3 && pending.length; round++){
+      for(let k = 0; k < pending.length; k++){
+        const r = pending[k];
+        prog.textContent = (round ? `빠진 매장 다시 등록 중... ` : `등록 중... `) + `${k+1}/${pending.length}`;
+        try{ await post(r); setSt(r, '<span style="color:#8fa9c7;">확인 중…</span>'); }
+        catch(e){ setSt(r, '<span style="color:#f87171;">전송 실패</span>'); }
+      }
+      prog.textContent = '시트에 잘 들어갔는지 확인 중...';
+      let keys; try{ keys = await fetchKeys(); }catch(e){ keys = null; }
+      if(!keys){ pending.forEach(r => setSt(r, '<span style="color:#fbbf24;">확인 못 함</span>')); break; }
+      pending.forEach(r => { if(keys.has(keyOf(r.store, r.month))){ r.status = 'done'; setSt(r, '<span style="color:#4ade80;">✅ 완료</span>'); } });
+      pending = pending.filter(r => r.status !== 'done');
+    }
+    pending.forEach(r => setSt(r, '<span style="color:#f87171;">✖ 등록 안 됨</span>'));
+    const okN = todo.length - pending.length;
+    prog.textContent = pending.length
+      ? `완료 ${okN}곳 · 등록 안 됨 ${pending.length}곳 (${pending.map(r => r.store).join(', ')}) — 위 입력칸에서 따로 등록해 주세요`
+      : `✅ ${okN}곳 모두 등록 확인했어요`;
     btn.disabled = false;
     await window.loadRoyaltyUnpaid();
   };
