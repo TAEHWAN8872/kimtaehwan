@@ -1,6 +1,6 @@
 {
  "안내": "메뉴 목록(menu-products.json)에 없는데 판매량이 많은 상품입니다. 메뉴면 products에 추가, 아니면 ignoreExact/ignorePatterns에 추가하세요.",
- "updatedAt": "2026-12-22T11:41:12.648Z",
+ "updatedAt": "2026-12-22T11:44:30.167Z",
  "months": {
   "202610": [],
   "202611": [
@@ -163,7 +163,7 @@
    },
    {
     "name": "팥호두과자",
-    "qty": 462,
+    "qty": 465,
     "stores": 29
    },
    {
@@ -207,14 +207,14 @@
     "stores": 1
    },
    {
+    "name": "20개",
+    "qty": 250,
+    "stores": 3
+   },
+   {
     "name": "행복 식혜",
     "qty": 249,
     "stores": 48
-   },
-   {
-    "name": "20개",
-    "qty": 247,
-    "stores": 3
    },
    {
     "name": "앙버터&청사과버터 호두과자",
