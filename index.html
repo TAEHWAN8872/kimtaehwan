@@ -919,7 +919,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 
 /* ── 담당자별 일별 매출 변동 알림창 ── */
 .notice-stack:has(.spk-card){max-height:none;padding:8px 0 24px;}
-.notice-stack .spk-card{flex:0 1 420px;height:min(680px,calc(100vh - 110px));min-height:420px;overflow:hidden;display:flex;flex-direction:column;background:#111e2e;border:1px solid #3b82f6;border-radius:14px;padding:16px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+.notice-stack .spk-card{flex:0 1 480px;height:min(680px,calc(100vh - 110px));min-height:420px;overflow:hidden;display:flex;flex-direction:column;background:#111e2e;border:1px solid #3b82f6;border-radius:14px;padding:16px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
 .spk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
 .spk-head h3{font-size:15px;color:#e0f0ff;margin:0;}
 .spk-head h3 span{color:#93c5fd;font-weight:800;}
@@ -927,15 +927,18 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-x:hover{color:#fff;}
 .spk-sub{font-size:11px;color:#6b8fa8;margin:3px 0 8px;}
 .spk-list{flex:1 1 auto;overflow-y:auto;margin:0;padding:0;list-style:none;}
-.spk-list li{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px;align-items:center;font-size:12.5px;color:#c8dff0;background:#0d1b2a;border:0.5px solid #1e3347;border-radius:8px;padding:7px 10px;margin-bottom:5px;}
+.spk-list li{display:grid;grid-template-columns:22px 1fr auto auto;gap:10px;align-items:center;font-size:13.5px;color:#c8dff0;background:#0d1b2a;border:0.5px solid #1e3347;border-radius:8px;padding:9px 12px;margin-bottom:6px;}
 .spk-list li.done{opacity:.55;}
 .spk-list li.done .spk-name{text-decoration:line-through;}
-.spk-list input{width:16px;height:16px;accent-color:#4ade80;cursor:pointer;}
-.spk-name{font-weight:700;color:#e0f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.spk-amt{font-size:11px;color:#8fb8dd;white-space:nowrap;text-align:right;}
-.spk-rate{font-weight:800;white-space:nowrap;min-width:58px;text-align:right;}
+.spk-list input{width:18px;height:18px;accent-color:#4ade80;cursor:pointer;}
+.spk-name{font-size:15px;font-weight:700;color:#e0f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.spk-amt{font-size:13px;color:#9fc1de;white-space:nowrap;text-align:right;line-height:1.45;}
+.spk-amt .now{font-size:17px;font-weight:800;color:#ffffff;letter-spacing:-.2px;}
+.spk-amt .prev{color:#8fa9c7;}
+.spk-amt small{font-size:11px;color:#6b8fa8;font-weight:600;margin-right:4px;}
+.spk-rate{font-size:18px;font-weight:800;white-space:nowrap;min-width:78px;text-align:right;}
 .spk-up{color:#f87171;} .spk-down{color:#60a5fa;}
-.spk-dlv{color:#fbbf24;font-weight:600;}
+.spk-dlv{color:#fbbf24;font-weight:700;}
 .spk-ud{display:flex;gap:8px;margin:0 0 8px;font-size:12px;}
 .spk-ud span{flex:1;text-align:center;border-radius:8px;padding:5px 6px;}
 .spk-ud .d{background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.45);color:#93c5fd;}
@@ -20782,7 +20785,7 @@ document.addEventListener('keydown', function(ev){
       const rate = s.net === 0 ? '매출 없음' : `${s.rate >= 0 ? '▲' : '▼'} ${Math.abs(s.rate).toFixed(1)}%`;
       return `<li class="${on?'done':''}"><input type="checkbox" ${on?'checked':''} title="매출 확인했어요" onchange="window.__spkToggle(this, '${day}', '${esc(mgr)}', '${esc(s.name)}')">
         <span class="spk-name">${esc(s.name)}</span>
-        <span class="spk-amt">${fmt(s.net)}<br><span style="color:#5f7d95;">전년 ${fmt(s.prev)}</span><br><span class="spk-dlv">🛵 배달 ${s.delivery ? fmt(s.delivery) : '없음'}</span></span>
+        <span class="spk-amt"><span class="now"><small>올해</small>${fmt(s.net)}원</span><br><span class="prev"><small>전년</small>${fmt(s.prev)}원</span><br><span class="spk-dlv">🛵 배달 ${s.delivery ? fmt(s.delivery) + '원' : '없음'}</span></span>
         <span class="spk-rate ${cls}">${rate}</span></li>`;
     }).join('') : '<div class="spk-empty">±' + (DATA.threshold||20) + '% 이상 변동 매장이 없어요 👍</div>';
     return `<div class="spk-card" data-mgr="${esc(mgr)}">
