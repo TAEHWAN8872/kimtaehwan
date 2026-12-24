@@ -932,11 +932,12 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover{background-color:rg
 .spk-list li.done .spk-name{text-decoration:line-through;}
 .spk-list input{width:18px;height:18px;accent-color:#4ade80;cursor:pointer;}
 .spk-name{font-size:15px;font-weight:700;color:#e0f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.spk-amt{font-size:13px;color:#9fc1de;white-space:nowrap;text-align:right;line-height:1.45;}
-.spk-amt .now{font-size:17px;font-weight:800;color:#ffffff;letter-spacing:-.2px;}
-.spk-amt .prev{font-size:15px;font-weight:700;color:#d6e6f5;}
-.spk-amt .prev small{color:#8fa9c7;}
-.spk-amt small{font-size:11px;color:#6b8fa8;font-weight:600;margin-right:4px;}
+.spk-amt{display:grid;grid-template-columns:auto auto auto;column-gap:8px;row-gap:1px;align-items:end;white-space:nowrap;text-align:right;}
+.spk-amt .lb{font-size:11px;color:#6b8fa8;font-weight:600;}
+.spk-amt .vs{font-size:11px;color:#6b8fa8;font-weight:700;align-self:center;padding-bottom:0;}
+.spk-amt .prev{font-size:16px;font-weight:700;color:#cfe0f0;}
+.spk-amt .now{font-size:16px;font-weight:800;color:#ffffff;}
+.spk-amt .dl{grid-column:1 / 4;font-size:13px;}
 .spk-rate{font-size:18px;font-weight:800;white-space:nowrap;min-width:78px;text-align:right;}
 .spk-up{color:#f87171;} .spk-down{color:#60a5fa;}
 .spk-dlv{color:#fbbf24;font-weight:700;}
@@ -20786,7 +20787,7 @@ document.addEventListener('keydown', function(ev){
       const rate = s.net === 0 ? '매출 없음' : `${s.rate >= 0 ? '▲' : '▼'} ${Math.abs(s.rate).toFixed(1)}%`;
       return `<li class="${on?'done':''}"><input type="checkbox" ${on?'checked':''} title="매출 확인했어요" onchange="window.__spkToggle(this, '${day}', '${esc(mgr)}', '${esc(s.name)}')">
         <span class="spk-name">${esc(s.name)}</span>
-        <span class="spk-amt"><span class="now"><small>올해</small>${fmt(s.net)}원</span><br><span class="prev"><small>전년</small>${fmt(s.prev)}원</span><br><span class="spk-dlv">🛵 배달 ${s.delivery ? fmt(s.delivery) + '원' : '없음'}</span></span>
+        <span class="spk-amt"><span class="lb">전년</span><span></span><span class="lb">올해</span><span class="prev">${fmt(s.prev)}원</span><span class="vs">vs</span><span class="now">${fmt(s.net)}원</span><span class="dl spk-dlv">+ 🛵 배달 ${s.delivery ? fmt(s.delivery) + '원' : '없음'}</span></span>
         <span class="spk-rate ${cls}">${rate}</span></li>`;
     }).join('') : '<div class="spk-empty">±' + (DATA.threshold||20) + '% 이상 변동 매장이 없어요 👍</div>';
     return `<div class="spk-card" data-mgr="${esc(mgr)}">
